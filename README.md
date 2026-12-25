@@ -188,6 +188,109 @@ Verified end-to-end through Genie (offline fallback, clearly labeled) and the LL
 
 Run: `cd mcp-server && npx tsx phase7_verify.ts` → 21/21 checks (requires backend :4000 and MCP :4001).
 
+## Deployment
+
+### Docker (local or any host)
+
+```powershell
+# Copy env and fill in production values
+cp .env.example .env
+# Edit: JWT_SECRET, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+
+# Start all services (PostgreSQL + backend + MCP + frontend)
+docker compose up -d --build
+
+# Seed the database (run once)
+docker compose exec backend npx prisma db push
+docker compose exec backend npx tsx src/seed.ts
+
+# Verify
+curl http://localhost:4000/health   # backend
+curl http://localhost:4001/health   # MCP server
+open http://localhost:5173          # frontend
+```
+
+Service URLs:
+- Backend API: `http://localhost:4000`
+- MCP server: `http://localhost:4001/mcp`
+- Frontend: `http://localhost:5173`
+
+### Render (recommended for cloud)
+
+Create a [Render](https://render.com) account and deploy three services:
+
+**1. PostgreSQL database**
+- Create a PostgreSQL instance
+- Note the `DATABASE_URL` connection string
+
+**2. Backend (Web Service)**
+- Runtime: `Node`
+- Build command: `npm install && npx prisma generate && npm run build`
+- Start command: `npm start`
+- Environment variables:
+  - `DATABASE_URL` (from Render PostgreSQL)
+  - `JWT_SECRET` (generate a strong random string)
+  - `BCRYPT_SALT_ROUNDS=10`
+  - `PORT=4000`
+  - `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` (optional; enables real LLM)
+  - `NODE_ENV=production`
+
+**3. MCP server (Web Service)**
+- Runtime: `Node`
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+- Environment variables:
+  - `DATABASE_URL` (same PostgreSQL as backend)
+  - `JWT_SECRET` (must match backend exactly)
+  - `PORT=4001`
+
+**4. Frontend (Static Site)**
+- Build command: `npm install && npm run build`
+- Publish directory: `dist`
+- Environment variables:
+  - `VITE_API_URL` (your backend URL, e.g. `https://twiggy-backend.onrender.com`)
+  - `VITE_MCP_URL` (your MCP URL, e.g. `https://twiggy-mcp.onrender.com`)
+
+After deploying, seed the database:
+```powershell
+# On the backend service shell in Render
+npx prisma db push
+npx tsx src/seed.ts
+```
+
+### Railway
+
+Similar to Render: create a PostgreSQL plugin + three services (backend, MCP, frontend) with the same environment variables above.
+
+### Fly.io
+
+```powershell
+# Initialize apps for each service
+fly launch --copy-config --name twiggy-backend
+fly launch --copy-config --name twiggy-mcp-server
+fly launch --copy-config --name twiggy-frontend
+
+# Set secrets
+fly secrets set DATABASE_URL="..." JWT_SECRET="..." LLM_API_KEY="..." --app twiggy-backend
+fly secrets set DATABASE_URL="..." JWT_SECRET="..." --app twiggy-mcp-server
+fly secrets set VITE_API_URL="..." VITE_MCP_URL="..." --app twiggy-frontend
+
+# Deploy
+fly deploy --app twiggy-backend
+fly deploy --app twiggy-mcp-server
+fly deploy --app twiggy-frontend
+```
+
+### Vercel (frontend only)
+
+```powershell
+cd genie-frontend
+npm install
+npm run build
+vercel --prod
+```
+Set `VITE_API_URL` and `VITE_MCP_URL` in the Vercel project settings.
+
 ## License
 
 MIT

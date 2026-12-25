@@ -18,5 +18,54 @@ services:
       timeout: 5s
       retries: 5
 
+  backend:
+    build: ./backend
+    container_name: twiggy-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/twiggy_genie?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
+      PORT: 4000
+      ORDER_STAGE_DELAY_MS: ${ORDER_STAGE_DELAY_MS:-6000}
+      ETA_TRAVEL_SPEED_KMH: ${ETA_TRAVEL_SPEED_KMH:-20}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_MODEL: ${LLM_MODEL}
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+
+  mcp-server:
+    build: ./mcp-server
+    container_name: twiggy-mcp-server
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/twiggy_genie?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: 4001
+    ports:
+      - "4001:4001"
+    restart: unless-stopped
+
+  frontend:
+    build: ./genie-frontend
+    container_name: twiggy-frontend
+    depends_on:
+      backend:
+        condition: service_started
+      mcp-server:
+        condition: service_started
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:4000}
+      VITE_MCP_URL: ${VITE_MCP_URL:-http://localhost:4001}
+    ports:
+      - "5173:80"
+    restart: unless-stopped
+
 volumes:
   twiggy_db_data:
