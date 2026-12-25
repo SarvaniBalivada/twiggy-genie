@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  username  String
+  password  String
+  role      String   @default("customer")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile      UserProfile?
+  addresses    DeliveryAddress[]
+  cartItems    CartItem[]
+  orders       Order[]
+  confirmations OrderConfirmation[]
+  chatMessages  ChatMessage[]
+}
+
+model UserProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  diet      String   @default("nonveg")
+  allergens Json     @default("[]")
+  budget    Int      @default(0)
+  city      String?
+  conversationContext Json @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DeliveryAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String   @default("Home")
+  address   String
+  city      String?
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Restaurant {
+  id        String   @id
+  name      String
+  city      String
+  cuisine   String
+  description String
+  latitude  Float
+  longitude Float
+  rating    Float
+  openHours String
+  isOpen    Boolean  @default(true)
+  priceBand Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dishes     Dish[]
+}
+
+model Dish {
+  id          String   @id
+  restaurantId String
+  restaurant  Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name        String
+  vegType     String
+  jainFriendly Boolean  @default(false)
+  spiceLevel  Int
+  allergens   Json     @default("[]")
+  price       Int
+  prepMinutes Int
+  rating      Float
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+}
+
+model CartItem {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dishId      String
+  dish        Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  quantity    Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([dishId])
+  @@unique([userId, dishId])
+}
+
+model Order {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        String   @default("PLACED")
+  totalAmount   Int
+  deliveryETA   Int?
+  addressSnapshot Json   @default("{}")
+  placedAt      DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         OrderItem[]
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId      String
+  dishName    String
+  restaurantId String
+  restaurantName String?
+  quantity    Int
+  price       Int
+  subtotal    Int
+  dish        Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+}
+
+model OrderConfirmation {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  confirmationId String  @unique
+  cartSnapshot Json
+  total        Int
+  budget       Int?
+  expiresAt    DateTime
+  used         Boolean  @default(false)
+  usedAt       DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([confirmationId])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  toolCalls Json     @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}

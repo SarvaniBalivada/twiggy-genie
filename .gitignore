@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+next/dist/
+
+# Environment files (never commit secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# Coverage
+coverage/
+
+# Testing
+*.test.ts
+
+# Misc
+.turbo/
+.cache/
+temp/
+tmp/
+*.tmp
+
+# Prisma
+prisma/migrations/
+
+# Eval results (generated at runtime)
+eval/eval_report.json
+
+# Kilo config (local)
+.kilo/

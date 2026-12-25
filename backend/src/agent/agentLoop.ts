@@ -1,0 +1,275 @@
+import { loadEnv } from "../config/env";
+import { db } from "../config/db";
+import { getUserUsual } from "../orders/service";
+import { TOOL_SCHEMAS, TOOL_MAP } from "./tools";
+import { saveMessage } from "../chat/service";
+import { buildSystemPrompt } from "./systemPrompt";
+
+interface AgentOptions {
+  userId: string;
+  messages: any[];
+  stream?: boolean;
+  onToken?: (token: string) => void;
+}
+
+interface ConversationContext {
+  requestedDish?: string;
+  city?: string;
+  area?: string;
+  deliveryAddress?: string;
+  selectedAddressId?: string;
+  diet?: string;
+  dietaryPreference?: string;
+  allergens?: string[];
+  budget?: number;
+  spicePreference?: string;
+  maximumDeliveryMinutes?: number;
+  stage?: "address" | "preferences" | "discovery" | "cart" | "preview" | "confirm" | "track";
+  addressConfirmed?: boolean;
+  dietAsked?: boolean;
+  missingInformation?: string[];
+  lastOfferedDishes?: any[];
+  usualDishes?: any[];
+  pendingConfirmation?: string;
+}
+
+export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string; toolCalls: any[] }> {
+  const lastUserMsg = opts.messages.filter((m: any) => m.role === "user").pop()?.content || "";
+  if (lastUserMsg) await saveMessage(opts.userId, "user", lastUserMsg);
+  const env = loadEnv();
+  const apiKey = env.GEMINI_API_KEY || env.LLM_API_KEY;
+  if (!apiKey) {
+    throw new Error("LLM not configured on the server");
+  }
+  const base = (env.LLM_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, "");
+  const model = env.LLM_MODEL || "gemini-3.5-flash-lite";
+
+  // Load conversation context from DB
+  const profile = await db.userProfile.findUnique({
+    where: { userId: opts.userId },
+  });
+
+  let ctx: ConversationContext = {};
+  if (profile?.conversationContext && typeof profile.conversationContext === "object") {
+    ctx = profile.conversationContext as ConversationContext;
+  }
+
+  // Merge profile fields into context
+  if (profile?.diet) ctx.diet = profile.diet;
+  if (profile?.allergens) ctx.allergens = profile.allergens as string[];
+  if (profile?.city) ctx.city = profile.city;
+  if (profile?.budget) ctx.budget = profile.budget;
+  try { ctx.usualDishes = await getUserUsual(opts.userId); } catch {}
+
+  // Build system prompt with current context
+  const systemPrompt = buildSystemPrompt(ctx, profile);
+
+  const messagesForLLM: any[] = [
+    { role: "system", content: systemPrompt },
+    ...opts.messages,
+  ];
+
+  // Step 1: Call Gemini with tools
+  const geminiRes = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: messagesForLLM,
+      tools: TOOL_SCHEMAS,
+      tool_choice: "auto",
+      stream: false,
+    }),
+  });
+
+  if (!geminiRes.ok) {
+    const body = await geminiRes.text().catch(() => "");
+    throw new Error(`LLM provider error: ${body}`);
+  }
+
+  const geminiData = await geminiRes.json();
+  const choice = geminiData.choices?.[0];
+  const message = choice?.message || {};
+  const toolCalls = message.tool_calls || [];
+
+  const executedToolCalls: any[] = [];
+
+  // Step 2: Execute tool calls if any
+  if (toolCalls.length > 0) {
+    for (const tc of toolCalls) {
+      const toolDef = TOOL_MAP.get(tc.function.name);
+      if (!toolDef) {
+        executedToolCalls.push({
+          id: tc.id,
+          name: tc.function.name,
+          error: `Unknown tool: ${tc.function.name}`,
+        });
+        continue;
+      }
+
+      let args: any = {};
+      try {
+        args = typeof tc.function.arguments === "string" ? JSON.parse(tc.function.arguments) : (tc.function.arguments || {});
+      } catch {
+        args = {};
+      }
+
+      try {
+        const result = await toolDef.execute(opts.userId, args);
+        executedToolCalls.push({
+          id: tc.id,
+          name: tc.function.name,
+          args,
+          result,
+        });
+
+        // Update conversation context based on tool results
+        updateContextFromTool(ctx, toolDef.name, args, result);
+      } catch (err: any) {
+        executedToolCalls.push({
+          id: tc.id,
+          name: tc.function.name,
+          args,
+          error: err.message || "Tool execution failed",
+        });
+      }
+    }
+
+    // Persist updated context
+    await persistContext(opts.userId, ctx);
+
+    // Step 3: Call Gemini again WITHOUT tools to format the final response
+    // (Sending tools back triggers Google's thought_signature requirement)
+    const toolResultsSummary = executedToolCalls
+      .map((tc) => {
+        if (tc.error) return `Tool ${tc.name} failed: ${tc.error}`;
+        return `Tool ${tc.name} succeeded: ${JSON.stringify(tc.result).slice(0, 500)}`;
+      })
+      .join("\n");
+
+    const followupMessages: any[] = [
+      { role: "system", content: systemPrompt },
+      ...opts.messages,
+      { role: "assistant", content: "I used the following tools: " + toolResultsSummary },
+      { role: "user", content: "Please summarize the results above into a helpful response for the customer. Keep it concise and friendly. Mention specific dish names, prices, and restaurant names from the results." },
+    ];
+
+    const followupRes = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: followupMessages,
+        stream: false,
+      }),
+    });
+
+    if (!followupRes.ok) {
+      const body = await followupRes.text().catch(() => "");
+      throw new Error(`LLM provider error: ${body}`);
+    }
+
+    const followupData = await followupRes.json();
+    const reply = followupData.choices?.[0]?.message?.content || "";
+
+    await saveMessage(opts.userId, "assistant", reply, executedToolCalls);
+    return { reply, toolCalls: executedToolCalls };
+  }
+
+  // No tool calls - Gemini returned text directly
+  await saveMessage(opts.userId, "assistant", message.content || "", []);
+  return { reply: message.content || "", toolCalls: [] };
+}
+
+function updateContextFromTool(ctx: ConversationContext, toolName: string, args: any, result: any): void {
+  // Track search results for re-presentation
+  if (toolName === "search_restaurants" && result.dishes) {
+    ctx.lastOfferedDishes = result.dishes.slice(0, 10).map((d: any) => ({
+      id: d.id,
+      name: d.name,
+      restaurantName: d.restaurantName,
+      price: d.price,
+      vegType: d.vegType,
+      spiceLevel: d.spiceLevel,
+      allergens: d.allergens,
+      prepMinutes: d.prepMinutes,
+      rating: d.rating,
+    }));
+  }
+
+  // Track requested dish from search
+  if (toolName === "search_restaurants" && args.dish && !ctx.requestedDish) {
+    ctx.requestedDish = args.dish;
+  }
+
+  // Track city
+  if (args.city && !ctx.city) {
+    ctx.city = args.city;
+  }
+
+  // Track diet
+  if (args.diet && !ctx.diet) {
+    ctx.diet = args.diet;
+    ctx.dietaryPreference = args.diet;
+  }
+
+  // Track allergens
+  if (args.allergens && args.allergens.length > 0 && (!ctx.allergens || ctx.allergens.length === 0)) {
+    ctx.allergens = args.allergens;
+  }
+
+  // Track address selection
+  if (toolName === "get_default_address" && result.address) {
+    ctx.selectedAddressId = result.address.id;
+    ctx.deliveryAddress = result.address.address;
+    ctx.city = result.address.city || ctx.city;
+    ctx.addressConfirmed = true;
+  }
+
+  // Track preview order - store confirmation ID
+  if (toolName === "preview_order" && result.confirmationId) {
+    ctx.pendingConfirmation = result.confirmationId;
+  }
+
+  // Track place order success - clear pending confirmation
+  if (toolName === "place_order" && result.order) {
+    ctx.pendingConfirmation = undefined;
+    ctx.lastOfferedDishes = [];
+    ctx.requestedDish = undefined;
+  }
+}
+
+async function persistContext(userId: string, ctx: ConversationContext): Promise<void> {
+  try {
+    await db.userProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        diet: ctx.diet || "nonveg",
+        allergens: ctx.allergens || [],
+        city: ctx.city || null,
+        budget: ctx.budget || 0,
+        conversationContext: ctx as any,
+      },
+      update: {
+        diet: ctx.diet,
+        allergens: ctx.allergens,
+        city: ctx.city,
+        budget: ctx.budget,
+        conversationContext: ctx as any,
+      },
+    });
+  } catch {
+    // Best-effort persistence; don't fail the request if DB write fails
+  }
+}
+
+
+
+
