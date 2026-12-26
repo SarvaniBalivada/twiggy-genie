@@ -6,6 +6,7 @@ import ChatPage from "./pages/ChatPage";
 import ProfilePage from "./pages/ProfilePage";
 import OrdersPage from "./pages/OrdersPage";
 import AddressPage from "./pages/AddressPage";
+import LandingPage from "./pages/LandingPage";
 
 function RequireAuth() {
   const { token } = useAuth();
@@ -16,10 +17,11 @@ function RequireAuth() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<ChatPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/addresses/new" element={<Navigate to="/profile" replace />} />

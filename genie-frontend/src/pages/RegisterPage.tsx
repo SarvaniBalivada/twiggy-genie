@@ -16,7 +16,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(email, username, password);
-      window.location.href = "/";
+      window.location.href = "/chat";
     } catch (err: any) {
       setError(err.response?.data?.error || "Registration failed");
     } finally {

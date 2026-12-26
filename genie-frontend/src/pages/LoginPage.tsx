@@ -15,7 +15,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      window.location.href = "/";
+      window.location.href = "/chat";
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed");
     } finally {
@@ -35,7 +35,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (data.token) {
         setToken(data.token);
-        window.location.href = "/";
+        window.location.href = "/chat";
       } else {
         setError("Failed to get eval token");
       }
