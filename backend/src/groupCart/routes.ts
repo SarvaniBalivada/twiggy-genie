@@ -53,4 +53,50 @@ router.post("/:token/add", authenticate, async (req: AuthRequest, res) => {
   return res.json({ item });
 });
 
+// SSE stream for live group cart updates
+router.get("/:token/stream", async (req, res) => {
+  const token = String(req.params.token);
+  const cart = await db.sharedCart.findUnique({ where: { token } });
+  if (!cart) return res.status(404).json({ error: "Shared cart not found" });
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders();
+
+  let lastCount = -1;
+  const interval = setInterval(async () => {
+    try {
+      const c = await db.sharedCart.findUnique({
+        where: { token },
+        include: { items: { include: { dish: true } } },
+      });
+      if (!c) { clearInterval(interval); res.end(); return; }
+      const count = c.items.reduce((s, it) => s + it.quantity, 0);
+      if (count !== lastCount) {
+        lastCount = count;
+        const payload = {
+          items: c.items.map((it) => ({
+            id: it.id,
+            dishId: it.dishId,
+            dishName: it.dish.name,
+            price: it.dish.price,
+            quantity: it.quantity,
+            subtotal: it.dish.price * it.quantity,
+            addedBy: it.addedBy,
+          })),
+          total: c.items.reduce((s, it) => s + it.dish.price * it.quantity, 0),
+          itemCount: count,
+        };
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    } catch {
+      clearInterval(interval);
+      res.end();
+    }
+  }, 2000);
+
+  req.on("close", () => clearInterval(interval));
+});
+
 export default router;
