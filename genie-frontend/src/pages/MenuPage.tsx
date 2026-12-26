@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { useSearchParams } from "react-router-dom";
 import { dishImage } from "../utils/dishImages";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -32,46 +31,7 @@ export default function MenuPage() {
   const [spice, setSpice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
-  const [groupLink, setGroupLink] = useState<string | null>(null);
-  const [searchParams] = useSearchParams();
-  const groupToken = searchParams.get("group");
-  const [sharedCart, setSharedCart] = useState<any>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  async function loadSharedCart() {
-    if (!groupToken) return;
-    const res = await fetch(`${API}/api/group-cart/${groupToken}`);
-    const data = await res.json();
-    if (res.ok) setSharedCart(data);
-  }
-
-  useEffect(() => { loadSharedCart(); }, [groupToken]);
-
-  // SSE for live updates
-  useEffect(() => {
-    if (!groupToken) return;
-    const es = new EventSource(`${API}/api/group-cart/${groupToken}/stream`);
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setSharedCart((prev: any) => ({ ...prev, ...data }));
-      } catch {}
-    };
-    return () => es.close();
-  }, [groupToken]);
-
-  async function createGroupCart() {
-    if (!token) return;
-    const res = await fetch(`${API}/api/group-cart`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ city }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setGroupLink(`${window.location.origin}/menu?group=${data.token}`);
-    }
-  }
 
   async function load() {
     setLoading(true);
@@ -105,21 +65,6 @@ export default function MenuPage() {
   async function addToCart(dishId: string) {
     if (!token) return;
     setAdding(dishId);
-    if (groupToken) {
-      const res = await fetch(`${API}/api/group-cart/${groupToken}/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ dishId, quantity: 1 }),
-      });
-      setAdding(null);
-      if (res.ok) {
-        await loadSharedCart();
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to add");
-      }
-      return;
-    }
     const res = await fetch(`${API}/api/cart`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -150,12 +95,6 @@ export default function MenuPage() {
         </nav>
         <div className="flex items-center gap-3">
           <button
-            onClick={createGroupCart}
-            className="text-sm bg-green-100 text-green-700 px-3 py-2 rounded-lg hover:bg-green-200"
-          >
-            👥 Group Order
-          </button>
-          <button
             onClick={() => setDrawerOpen(true)}
             className={`p-2 rounded-lg bg-brand-100 text-brand-700 relative ${cart?.itemCount ? "after:content-[''] after:absolute after:-top-1 after:-right-1 after:w-3 after:h-3 after:bg-red-500 after:rounded-full" : ""}`}
           >
@@ -164,36 +103,6 @@ export default function MenuPage() {
         </div>
       </header>
 
-      {groupLink && (
-        <div className="max-w-6xl mx-auto px-4 py-2">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm">
-            <p className="font-semibold text-green-800">Group order created!</p>
-            <p className="text-green-700 mt-1">Share this link: <a href={groupLink} className="underline">{groupLink}</a></p>
-          </div>
-        </div>
-      )}
-      {sharedCart && (
-        <div className="max-w-6xl mx-auto px-4 py-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <h2 className="font-bold text-blue-800 mb-2">👥 Shared Group Cart</h2>
-            {sharedCart.items?.length === 0 ? (
-              <p className="text-sm text-blue-600">No items yet. Add dishes below!</p>
-            ) : (
-              <>
-                <ul className="space-y-2 mb-3">
-                  {sharedCart.items.map((item: any, i: number) => (
-                    <li key={i} className="flex justify-between text-sm">
-                      <span>{item.dishName} (x{item.quantity})</span>
-                      <span className="font-bold">₹{item.subtotal}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="font-bold text-blue-800">Total: ₹{sharedCart.total}</p>
-              </>
-            )}
-          </div>
-        </div>
-      )}
       <main className="max-w-6xl mx-auto px-4 py-6">
         <h1 className="text-2xl font-bold mb-4">Menu</h1>
         <div className="flex flex-wrap gap-3 mb-6">

@@ -13,7 +13,6 @@ import orderRoutes, { startOrderStatusSimulator } from "./orders/routes";
 import evalRoutes from "./eval/routes";
 import agentRoutes from "./agent/routes";
 import chatRoutes from "./chat/routes";
-import groupCartRoutes from "./groupCart/routes";
 import { listDishes, getDish, searchDishes } from "./services/dishes";
 
 dotenv.config();
@@ -36,7 +35,6 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/eval", evalRoutes);
 app.use("/api/agent", agentRoutes);
 app.use("/api/chat", chatRoutes);
-app.use("/api/group-cart", groupCartRoutes);
 
 app.get("/api/weather", async (req, res) => {
   const city = (req.query.city as string) || "Bengaluru";
