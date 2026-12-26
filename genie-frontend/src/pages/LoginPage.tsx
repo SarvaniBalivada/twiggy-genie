@@ -27,7 +27,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("http://localhost:4000/api/eval/token", {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/eval/token`,  {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 }),
@@ -94,3 +94,4 @@ export default function LoginPage() {
     </div>
   );
 }
+
