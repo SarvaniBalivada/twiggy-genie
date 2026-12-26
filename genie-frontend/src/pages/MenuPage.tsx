@@ -31,7 +31,21 @@ export default function MenuPage() {
   const [spice, setSpice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
+  const [groupLink, setGroupLink] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  async function createGroupCart() {
+    if (!token) return;
+    const res = await fetch(`${API}/api/group-cart`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ city }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setGroupLink(`${window.location.origin}/menu?group=${data.token}`);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -95,6 +109,12 @@ export default function MenuPage() {
         </nav>
         <div className="flex items-center gap-3">
           <button
+            onClick={createGroupCart}
+            className="text-sm bg-green-100 text-green-700 px-3 py-2 rounded-lg hover:bg-green-200"
+          >
+            👥 Group Order
+          </button>
+          <button
             onClick={() => setDrawerOpen(true)}
             className={`p-2 rounded-lg bg-brand-100 text-brand-700 relative ${cart?.itemCount ? "after:content-[''] after:absolute after:-top-1 after:-right-1 after:w-3 after:h-3 after:bg-red-500 after:rounded-full" : ""}`}
           >
@@ -103,6 +123,14 @@ export default function MenuPage() {
         </div>
       </header>
 
+      {groupLink && (
+        <div className="max-w-6xl mx-auto px-4 py-2">
+          <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm">
+            <p className="font-semibold text-green-800">Group order created!</p>
+            <p className="text-green-700 mt-1">Share this link: <a href={groupLink} className="underline">{groupLink}</a></p>
+          </div>
+        </div>
+      )}
       <main className="max-w-6xl mx-auto px-4 py-6">
         <h1 className="text-2xl font-bold mb-4">Menu</h1>
         <div className="flex flex-wrap gap-3 mb-6">

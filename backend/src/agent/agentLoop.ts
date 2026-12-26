@@ -63,7 +63,15 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   try { ctx.usualDishes = await getUserUsual(opts.userId); } catch {}
 
   // Build system prompt with current context
-  const systemPrompt = buildSystemPrompt(ctx, profile, opts.language);
+  const city = ctx.city || profile?.city;
+  let weather = null;
+  if (city) {
+    try {
+      const { getWeather } = await import("../services/weather.js");
+      weather = await getWeather(city);
+    } catch {}
+  }
+  const systemPrompt = buildSystemPrompt(ctx, profile, opts.language, weather);
 
   const messagesForLLM: any[] = [
     { role: "system", content: systemPrompt },

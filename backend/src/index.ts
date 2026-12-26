@@ -13,6 +13,7 @@ import orderRoutes, { startOrderStatusSimulator } from "./orders/routes";
 import evalRoutes from "./eval/routes";
 import agentRoutes from "./agent/routes";
 import chatRoutes from "./chat/routes";
+import groupCartRoutes from "./groupCart/routes";
 import { listDishes, getDish, searchDishes } from "./services/dishes";
 
 dotenv.config();
@@ -35,8 +36,15 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/eval", evalRoutes);
 app.use("/api/agent", agentRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/group-cart", groupCartRoutes);
 
-// Cross-restaurant dish discovery (mounted separately to avoid route conflict with /api/restaurants/search)
+app.get("/api/weather", async (req, res) => {
+  const city = (req.query.city as string) || "Bengaluru";
+  const { getWeather } = await import("./services/weather.js");
+  const weather = await getWeather(city);
+  if (!weather) return res.status(502).json({ error: "Weather unavailable" });
+  return res.json(weather);
+});
 app.get("/api/dishes/search", async (req, res) => {
   const q = z.string().min(1).safeParse(req.query.q);
   if (!q.success) {
