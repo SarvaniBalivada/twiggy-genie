@@ -1,9 +1,8 @@
-import axios from "axios";
-
 export async function getWeather(city: string): Promise<{ temp: number; condition: string; description: string } | null> {
   try {
-    const res = await axios.get(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, { timeout: 5000 });
-    const data = res.data;
+    const res = await fetch(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const data = await res.json();
     const current = data.current_condition?.[0];
     if (!current) return null;
     return {
