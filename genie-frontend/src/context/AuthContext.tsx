@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function updateProfile(profile: Partial<UserProfile>) {
     const res = await axios.patch(`${API_URL}/api/users/profile`, profile);
-    setUser({ ...user, ...profile, ...(res.data.profile || {}) });
+    if (user) setUser({ ...user, profile: { ...user.profile, ...(res.data.profile || {}) } });
   }
 
   return (
