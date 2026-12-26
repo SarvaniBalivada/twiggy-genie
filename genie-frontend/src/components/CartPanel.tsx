@@ -1,24 +1,45 @@
-export default function CartPanel({ cart }: { cart: any }) {
+export default function CartPanel({ cart, onPlaceOrder }: { cart: any; onPlaceOrder?: () => void }) {
   return (
-    <div className="p-4 flex-1 overflow-y-auto">
-      <h3 className="font-semibold text-sm text-gray-700 mb-2">Your Cart</h3>
+    <div className="p-4 flex-1 overflow-y-auto flex flex-col">
       {!cart || cart.items.length === 0 ? (
-        <p className="text-xs text-gray-500">Cart is empty</p>
+        <div className="text-center py-8 flex flex-col items-center">
+          <p className="text-4xl mb-2">🛒</p>
+          <p className="text-sm text-gray-500">Cart is empty</p>
+          <p className="text-xs text-gray-400 mt-1">Add items to get started</p>
+        </div>
       ) : (
-        <ul className="space-y-2">
-          {cart.items.map((item: any, i: number) => (
-            <li key={i} className="text-sm">
-              <span className="font-medium">{item.dishName}</span>
-              <span className="text-gray-500"> x{item.quantity}</span>
-              <span className="text-gray-600"> — ₹{item.subtotal}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-3 flex-1 overflow-y-auto">
+            {cart.items.map((item: any, i: number) => (
+              <li key={i} className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-medium text-gray-900 text-sm">{item.dishName}</p>
+                    <p className="text-xs text-gray-500">{item.restaurantName}</p>
+                  </div>
+                  <span className="text-sm font-bold text-brand-700">₹{item.subtotal}</span>
+                </div>
+                <div className="mt-1 text-xs text-gray-500">Qty: {item.quantity}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 pt-4 border-t border-gray-200 flex flex-col gap-2">
+            <div className="flex justify-between items-center">
+              <p className="text-sm font-semibold text-gray-700">Total</p>
+              <p className="text-lg font-bold text-brand-700">₹{cart.total || 0}</p>
+            </div>
+            <p className="text-xs text-gray-500">{cart.itemCount || 0} items</p>
+            {onPlaceOrder && (
+              <button
+                onClick={onPlaceOrder}
+                className="w-full bg-brand-600 text-white py-2.5 rounded-lg font-medium hover:bg-brand-700 shadow-sm transition"
+              >
+                Place Order
+              </button>
+            )}
+          </div>
+        </>
       )}
-      <div className="mt-3 pt-3 border-t">
-        <p className="text-sm font-semibold">Total: ₹{cart?.total || 0}</p>
-        <p className="text-xs text-gray-500">{cart?.itemCount || 0} items</p>
-      </div>
     </div>
   );
 }

@@ -76,6 +76,10 @@ export default function ChatPage() {
 
   }
 
+  useEffect(() => {
+    refreshCart();
+  }, [token]);
+
   async function refreshCart() {
     if (!token) return;
     const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -118,6 +122,9 @@ export default function ChatPage() {
       if (previewCall?.result?.confirmationId) {
         setPreview(previewCall.result);
       }
+      if (toolCallsResult.find((tc) => tc.name === "clear_cart")) {
+        setPreview(null);
+      }
     } catch (err: any) {
       setStreamText("");
       setFallbackReason("Unexpected client error");
@@ -149,6 +156,52 @@ export default function ChatPage() {
     }
   }
 
+  async function handlePlaceOrder() {
+    if (!token) return;
+    const placeMsg: ChatMessage = { role: "user", content: "Place my order" };
+    setMessages((prev) => [...prev, placeMsg]);
+    setLoading(true);
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+    try {
+      const res = await fetch(`${apiUrl}/api/agent/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ messages: [...messages, placeMsg], stream: false }),
+      });
+      const data = await res.json();
+      const reply = data.choices?.[0]?.message?.content || "Order placed.";
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      await refreshCart();
+    } catch (err: any) {
+      setMessages((prev) => [...prev, { role: "assistant", content: `Sorry, I encountered an error: ${err.message}` }]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCancel() {
+    setPreview(null);
+    const cancelMsg: ChatMessage = { role: "user", content: "Cancel the order" };
+    setMessages((prev) => [...prev, cancelMsg]);
+    setLoading(true);
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+    try {
+      const res = await fetch(`${apiUrl}/api/agent/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ messages: [...messages, cancelMsg], stream: false }),
+      });
+      const data = await res.json();
+      const reply = data.choices?.[0]?.message?.content || "Order cancelled.";
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      await refreshCart();
+    } catch (err: any) {
+      setMessages((prev) => [...prev, { role: "assistant", content: `Sorry, I encountered an error: ${err.message}` }]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleUpdateProfile(field: string, value: string) {
     const updated = { ...profile, [field]: value };
     setProfile(updated);
@@ -156,14 +209,17 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
+      <header className="bg-white/80 backdrop-blur-md shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-10 border-b border-gray-200">
         <div className="flex items-center gap-2">
-          <span className="text-2xl">🍽️</span>
-          <h1 className="text-xl font-bold text-brand-700">Twiggy Genie</h1>
+          <Link to="/chat" className="flex items-center gap-2">
+            <span className="text-2xl">🍽️</span>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-brand-600 to-brand-700 bg-clip-text text-transparent">Twiggy Genie</h1>
+          </Link>
         </div>
         <div className="flex items-center gap-3 text-sm">
           <Link to="/profile" className="text-brand-600 hover:underline px-2 py-1">Profile</Link>
+          <Link to="/menu" className="text-brand-600 hover:underline px-2 py-1">Menu</Link>
           <Link to="/orders" className="text-brand-600 hover:underline px-2 py-1">Orders</Link>
 
           <span className="text-gray-600">{user?.username || user?.email}</span>
@@ -204,24 +260,33 @@ export default function ChatPage() {
           <ChatWindow messages={messages} loading={loading} streaming={streamText} />
           <div className="p-4 bg-white border-t">
             {preview && (
-              <div className="mb-3 p-3 bg-brand-50 border border-brand-200 rounded-lg">
-                <p className="font-semibold text-brand-800">Order Preview</p>
-                <p>Total: ₹{preview.total}</p>
+              <div className="mb-3 p-4 bg-gradient-to-r from-brand-50 to-orange-50 border border-brand-200 rounded-xl shadow-sm">
+                <p className="font-semibold text-brand-800 text-lg">📦 Order Preview</p>
+                <p className="text-gray-700 mt-1">Total: <span className="font-bold text-brand-700">₹{preview.total}</span></p>
                 {preview.requiresHighValueConfirm && (
-                  <p className="text-sm text-red-700 font-medium">
+                  <p className="text-sm text-red-700 font-medium mt-1">
                     {preview.exceedsBudget
                       ? `This exceeds your budget of ₹${preview.budget}. Please confirm to proceed.`
                       : "This order exceeds ₹2,000. Please confirm to proceed."}
                   </p>
                 )}
-                <p className="text-sm text-gray-600">Confirmation: {preview.confirmationId}</p>
-                <button
-                  onClick={handleConfirm}
-                  disabled={loading || !token}
-                  className="mt-2 bg-brand-600 text-white px-4 py-1 rounded hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {loading ? "Placing..." : "Confirm Order"}
-                </button>
+                <p className="text-sm text-gray-500 mt-1">Confirmation: {preview.confirmationId}</p>
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={handleConfirm}
+                    disabled={loading || !token}
+                    className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-5 py-2 rounded-lg hover:from-brand-700 hover:to-brand-800 disabled:opacity-50 font-medium shadow-md transition"
+                  >
+                    {loading ? "Placing..." : "✅ Confirm Order"}
+                  </button>
+                  <button
+                    onClick={handleCancel}
+                    disabled={loading || !token}
+                    className="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50 font-medium transition"
+                  >
+                    ❌ Cancel
+                  </button>
+                </div>
               </div>
             )}
             <div className="flex gap-2">
@@ -231,7 +296,7 @@ export default function ChatPage() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSend()}
                 placeholder="Ask Twiggy Genie..."
-                className="flex-1 px-4 py-2 border rounded-lg"
+                className="flex-1 px-4 py-3 border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
                 disabled={loading || !token}
               />
               <button
@@ -249,15 +314,15 @@ export default function ChatPage() {
                   rec.start();
                 }}
                 disabled={loading || !token}
-                className={"px-3 py-2 rounded-lg border " + (listening ? "bg-red-100 text-red-700" : "bg-white text-gray-700 hover:bg-gray-100")}
+                className={"px-4 py-3 rounded-xl border transition " + (listening ? "bg-red-100 text-red-700 border-red-300 animate-pulse" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50")}
                 title="Voice input"
               >
-                {listening ? "Stop" : "Mic"}
+                {listening ? "⏹" : "🎤"}
               </button>
-            <button
+              <button
                 onClick={handleSend}
                 disabled={loading || !input.trim() || !token}
-                className="bg-brand-600 text-white px-6 py-2 rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-6 py-3 rounded-xl hover:from-brand-700 hover:to-brand-800 disabled:opacity-50 font-medium shadow-md transition transform hover:scale-105"
               >
                 {loading ? "..." : "Send"}
               </button>
@@ -268,8 +333,11 @@ export default function ChatPage() {
           </div>
         </div>
 
-        <div className="w-80 bg-white border-l flex flex-col">
-          <CartPanel cart={cart} />
+        <div className="w-80 bg-white border-l flex flex-col shadow-lg">
+          <div className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-4 py-3">
+            <h2 className="font-bold text-lg">🛒 Your Cart</h2>
+          </div>
+          <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
         </div>
       </div>
     </div>

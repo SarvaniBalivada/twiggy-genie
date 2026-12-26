@@ -81,15 +81,16 @@ export async function previewOrder(userId: string, opts: { budget?: number } = {
 
   const diet = user.profile?.diet ?? null;
   const allergens = Array.isArray(user.profile?.allergens) ? (user.profile.allergens as string[]) : [];
+  const dietWarnings: string[] = [];
   for (const it of cart) {
     const check = dishAllowedByDiet(it.dish, diet, allergens);
     if (!check.allowed) {
-      problems.push({ dishId: it.dishId, dishName: it.dish.name, reason: check.reason! });
+      dietWarnings.push(`${it.dish.name}: ${check.reason}`);
     }
   }
-  if (problems.length > 0) {
-    return { error: "Order violates dietary or allergen restrictions", problems, status: 400 };
-  }
+  // Diet/allergen mismatches are surfaced as warnings, not hard blocks,
+  // so the user can decide whether to proceed.
+  const warnings = dietWarnings;
 
   // Budget rules (enforced server-side, never silent):
   // - total must not silently exceed the effective budget (profile default and/or
@@ -163,6 +164,7 @@ const confirmation = await db.orderConfirmation.create({
     budget: budget > 0 ? budget : null,
     exceedsBudget,
     requiresHighValueConfirm,
+    warnings: warnings.length > 0 ? warnings : undefined,
     note: "ETA is an estimate based on preparation time and straight-line distance, not live traffic.",
   };
 }

@@ -2,35 +2,38 @@ import { ChatMessage, ToolCall } from "../types/chat";
 
 export default function ChatWindow({ messages, loading, streaming }: { messages: ChatMessage[]; loading: boolean; streaming?: string }) {
   return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-3">
+    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gradient-to-b from-gray-50/50 to-white">
       {messages.map((m, i) => (
-        <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+        <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} items-end gap-2`}>
+          {m.role !== "user" && (
+            <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center text-sm flex-shrink-0">🍽️</div>
+          )}
           <div
-            className={`max-w-[80%] p-3 rounded-lg ${
+            className={`max-w-[75%] px-4 py-3 rounded-2xl shadow-sm ${
               m.role === "user"
-                ? "bg-brand-600 text-white"
+                ? "bg-gradient-to-r from-brand-600 to-brand-700 text-white rounded-br-md"
                 : m.role === "tool"
-                ? "bg-gray-100 text-gray-700 text-sm"
-                : "bg-white border shadow-sm"
+                ? "bg-gray-100 text-gray-700 text-sm rounded-bl-md"
+                : "bg-white border border-gray-100 rounded-bl-md"
             }`}
           >
-            <p className="whitespace-pre-wrap">{m.content}</p>
-            {m.toolCalls && m.toolCalls.length > 0 && (
-              <div className="mt-2 text-xs text-gray-500">
-                Used {m.toolCalls.length} tool(s)
-              </div>
-            )}
+            <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
           </div>
+          {m.role === "user" && (
+            <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-sm text-white flex-shrink-0">👤</div>
+          )}
         </div>
       ))}
       {streaming && (
-        <div className="flex justify-start">
-          <div className="max-w-[80%] whitespace-pre-wrap bg-white border p-3 rounded-lg">{streaming}</div>
+        <div className="flex justify-start items-end gap-2">
+          <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center text-sm flex-shrink-0">🍽️</div>
+          <div className="max-w-[75%] whitespace-pre-wrap bg-white border border-gray-100 px-4 py-3 rounded-2xl rounded-bl-md shadow-sm">{streaming}</div>
         </div>
       )}
       {loading && (
-        <div className="flex justify-start">
-          <div className="bg-white border p-3 rounded-lg">
+        <div className="flex justify-start items-end gap-2">
+          <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center text-sm flex-shrink-0">🍽️</div>
+          <div className="bg-white border border-gray-100 px-4 py-3 rounded-2xl rounded-bl-md shadow-sm">
             <span className="inline-block w-4 h-4 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
             <span className="ml-2 text-gray-500">Thinking...</span>
           </div>

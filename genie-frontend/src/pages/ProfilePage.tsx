@@ -92,43 +92,45 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
+      <header className="bg-white/80 backdrop-blur-md shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-10 border-b border-gray-200">
         <div className="flex items-center gap-2">
-          <span className="text-2xl">🍽️</span>
-          <Link to="/" className="text-xl font-bold text-brand-700 hover:underline">Twiggy Genie</Link>
+          <Link to="/chat" className="flex items-center gap-2">
+            <span className="text-2xl">🍽️</span>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-brand-600 to-brand-700 bg-clip-text text-transparent">Twiggy Genie</h1>
+          </Link>
         </div>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-gray-600">{user?.username || user?.email}</span>
-          <Link to="/" className="text-brand-600 hover:underline px-2 py-1">Chat</Link>
+          <Link to="/chat" className="text-brand-600 hover:underline px-2 py-1">Chat</Link>
           <button onClick={logout} className="text-red-600 hover:underline">Logout</button>
         </div>
       </header>
       <div className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-brand-700 mb-6">My Profile</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">👤 My Profile</h1>
         <div className="flex gap-2 mb-6">
-          <button onClick={() => setTab("personal")} className={"px-4 py-2 rounded-lg text-sm font-medium " + (tab === "personal" ? "bg-brand-600 text-white" : "bg-white text-gray-700 border")}>Personal Profile</button>
-          <button onClick={() => setTab("prefs")} className={"px-4 py-2 rounded-lg text-sm font-medium " + (tab === "prefs" ? "bg-brand-600 text-white" : "bg-white text-gray-700 border")}>Preferences & Addresses</button>
+          <button onClick={() => setTab("personal")} className={"px-4 py-2 rounded-lg text-sm font-medium transition " + (tab === "personal" ? "bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-md" : "bg-white text-gray-700 border hover:bg-gray-50")}>Personal Profile</button>
+          <button onClick={() => setTab("prefs")} className={"px-4 py-2 rounded-lg text-sm font-medium transition " + (tab === "prefs" ? "bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-md" : "bg-white text-gray-700 border hover:bg-gray-50")}>Preferences & Addresses</button>
         </div>
         {tab === "personal" && (
-          <div className="bg-white p-6 rounded-xl shadow space-y-4">
-            <h2 className="font-semibold text-lg mb-2">Account Information</h2>
-            <div><label className="block text-sm font-medium text-gray-700 mb-1">Username</label><input type="text" value={user?.username || ""} disabled className="w-full px-3 py-2 border rounded-lg bg-gray-50" /></div>
-            <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" value={user?.email || ""} disabled className="w-full px-3 py-2 border rounded-lg bg-gray-50" /></div>
-            <p className="text-xs text-gray-500">Personal details are managed by your account.</p>
-          </div>
+            <div className="bg-white p-6 rounded-2xl shadow-md border border-gray-100 space-y-4">
+              <h2 className="font-semibold text-lg mb-2">Account Information</h2>
+              <div><label className="block text-sm font-medium text-gray-700 mb-1">Username</label><input type="text" value={user?.username || ""} disabled className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50" /></div>
+              <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" value={user?.email || ""} disabled className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50" /></div>
+              <p className="text-xs text-gray-500">Personal details are managed by your account.</p>
+            </div>
         )}
         {tab === "prefs" && (
           <div className="space-y-6">
             <div className="bg-white p-6 rounded-xl shadow">
               <h2 className="font-semibold text-lg mb-4">Diet & Preferences</h2>
               <form onSubmit={saveProfile} className="space-y-3">
-                <div><label className="block text-sm font-medium text-gray-700 mb-1">Diet</label><select value={profile.diet || ""} onChange={e => setProfile({...profile, diet: e.target.value})} className="w-full px-3 py-2 border rounded-lg"><option value="">Select diet</option><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></div>
-                <div><label className="block text-sm font-medium text-gray-700 mb-1">Allergens (comma-separated)</label><input type="text" value={Array.isArray(profile.allergens) ? profile.allergens.join(", ") : profile.allergens || ""} onChange={e => setProfile({...profile, allergens: e.target.value})} placeholder="e.g. peanut, dairy, gluten" className="w-full px-3 py-2 border rounded-lg" /></div>
-                <div><label className="block text-sm font-medium text-gray-700 mb-1">Default budget (Rs)</label><input type="number" value={profile.budget || ""} onChange={e => setProfile({...profile, budget: e.target.value})} className="w-full px-3 py-2 border rounded-lg" /></div>
-                <div><label className="block text-sm font-medium text-gray-700 mb-1">City</label><input type="text" value={profile.city || ""} onChange={e => setProfile({...profile, city: e.target.value})} className="w-full px-3 py-2 border rounded-lg" /></div>
-                <button type="submit" disabled={loading} className="bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 disabled:opacity-50">{loading ? "Saving..." : "Save Preferences"}</button>
-                {msg && <p className="text-sm text-green-600">{msg}</p>}
+                <div><label className="block text-sm font-medium text-gray-700 mb-1">Diet</label><select value={profile.diet || ""} onChange={e => setProfile({...profile, diet: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500"><option value="">Select diet</option><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-1">Allergens (comma-separated)</label><input type="text" value={Array.isArray(profile.allergens) ? profile.allergens.join(", ") : profile.allergens || ""} onChange={e => setProfile({...profile, allergens: e.target.value})} placeholder="e.g. peanut, dairy, gluten" className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-1">Default budget (Rs)</label><input type="number" value={profile.budget || ""} onChange={e => setProfile({...profile, budget: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-1">City</label><input type="text" value={profile.city || ""} onChange={e => setProfile({...profile, city: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" /></div>
+                <button type="submit" disabled={loading} className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-5 py-2.5 rounded-xl hover:from-brand-700 hover:to-brand-800 disabled:opacity-50 font-medium shadow-md transition">{loading ? "Saving..." : "Save Preferences"}</button>
+                {msg && <p className="text-sm text-green-600 bg-green-50 p-2 rounded-lg">{msg}</p>}
               </form>
             </div>
             <div className="bg-white p-6 rounded-xl shadow">

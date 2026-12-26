@@ -57,3 +57,4 @@ eval/eval_report.json
 
 # Kilo config (local)
 .kilo/
+.neon

@@ -6,6 +6,7 @@ import ChatPage from "./pages/ChatPage";
 import ProfilePage from "./pages/ProfilePage";
 import OrdersPage from "./pages/OrdersPage";
 import AddressPage from "./pages/AddressPage";
+import MenuPage from "./pages/MenuPage";
 import LandingPage from "./pages/LandingPage";
 
 function RequireAuth() {
@@ -22,6 +23,7 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/chat" element={<ChatPage />} />
+        <Route path="/menu" element={<MenuPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/addresses/new" element={<Navigate to="/profile" replace />} />

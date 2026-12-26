@@ -153,8 +153,8 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
     const followupMessages: any[] = [
       { role: "system", content: systemPrompt },
       ...opts.messages,
-      { role: "assistant", content: "I used the following tools: " + toolResultsSummary },
-      { role: "user", content: "Please summarize the results above into a helpful response for the customer. Keep it concise and friendly. Mention specific dish names, prices, and restaurant names from the results." },
+      { role: "assistant", content: "I have the search results ready." },
+      { role: "user", content: `Here are the tool results:\n${toolResultsSummary}\n\nPlease summarize these results into a helpful response for the customer. Keep it concise and friendly. Mention specific dish names, prices, and restaurant names from the results. Do not include raw tool output or JSON in your response.` },
     ];
 
     const followupRes = await fetch(`${base}/chat/completions`, {

@@ -27,7 +27,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/eval/token`,  {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/eval/token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 }),
@@ -47,9 +47,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
-        <h1 className="text-2xl font-bold text-brand-700 mb-6">Twiggy Genie</h1>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 via-white to-amber-50 px-4">
+      <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
+        <div className="text-center mb-6">
+          <span className="text-4xl">🍽️</span>
+          <h1 className="text-2xl font-bold text-brand-700 mt-2">Twiggy Genie</h1>
+          <p className="text-gray-500 text-sm mt-1">Welcome back! Sign in to continue.</p>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
@@ -57,7 +61,7 @@ export default function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
               required
             />
           </div>
@@ -67,31 +71,32 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
               required
             />
           </div>
-          {error && <p className="text-red-600 text-sm">{error}</p>}
+          {error && <p className="text-red-600 text-sm bg-red-50 p-2 rounded-lg">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-brand-600 text-white py-2 rounded-lg hover:bg-brand-700 disabled:opacity-50"
+            className="w-full bg-gradient-to-r from-brand-600 to-brand-700 text-white py-3 rounded-xl hover:from-brand-700 hover:to-brand-800 disabled:opacity-50 font-medium shadow-md transition"
           >
             {loading ? "Logging in..." : "Login"}
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-gray-600">
-          No account? <Link to="/register" className="text-brand-600 hover:underline">Sign up</Link>
+          No account? <Link to="/register" className="text-brand-600 hover:underline font-medium">Sign up</Link>
         </p>
-        <button
-          onClick={handleEvalToken}
-          disabled={loading}
-          className="mt-2 w-full bg-gray-200 text-gray-800 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
-        >
-          Get Demo Eval Token (veg, peanut allergy, Bengaluru)
-        </button>
+        <div className="mt-4 pt-4 border-t border-gray-100">
+          <button
+            onClick={handleEvalToken}
+            disabled={loading}
+            className="w-full bg-gray-100 text-gray-700 py-3 rounded-xl hover:bg-gray-200 disabled:opacity-50 font-medium transition"
+          >
+            🎯 Get Demo Eval Token (veg, peanut allergy, Bengaluru)
+          </button>
+        </div>
       </div>
     </div>
   );
 }
-

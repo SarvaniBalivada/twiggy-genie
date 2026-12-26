@@ -28,51 +28,71 @@ export default function OrdersPage() {
     CANCELLED: "bg-red-100 text-red-700",
   };
 
+  const statusEmoji: Record<string, string> = {
+    PLACED: "📋",
+    ACCEPTED: "✅",
+    PREPARING: "👨‍🍳",
+    OUT_FOR_DELIVERY: "🛵",
+    DELIVERED: "🎉",
+    CANCELLED: "❌",
+  };
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
+      <header className="bg-white/80 backdrop-blur-md shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-10 border-b border-gray-200">
         <div className="flex items-center gap-2">
-          <span className="text-2xl">🍽️</span>
-          <Link to="/" className="text-xl font-bold text-brand-700 hover:underline">Twiggy Genie</Link>
+          <Link to="/chat" className="flex items-center gap-2">
+            <span className="text-2xl">🍽️</span>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-brand-600 to-brand-700 bg-clip-text text-transparent">Twiggy Genie</h1>
+          </Link>
         </div>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-gray-600">{user?.username || user?.email}</span>
-          <Link to="/" className="text-brand-600 hover:underline px-2 py-1">Chat</Link>
+          <Link to="/chat" className="text-brand-600 hover:underline px-2 py-1">Chat</Link>
           <Link to="/profile" className="text-brand-600 hover:underline px-2 py-1">Profile</Link>
           <button onClick={logout} className="text-red-600 hover:underline">Logout</button>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-brand-700 mb-6">My Orders</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">📦 My Orders</h1>
 
-        {loading && <p className="text-gray-500">Loading...</p>}
+        {loading && (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+          </div>
+        )}
 
         {!loading && orders.length === 0 && (
-          <p className="text-gray-500">No orders yet.</p>
+          <div className="text-center py-12">
+            <p className="text-5xl mb-4">🛒</p>
+            <p className="text-gray-500 text-lg">No orders yet.</p>
+            <Link to="/chat" className="mt-4 inline-block bg-brand-600 text-white px-6 py-2 rounded-full hover:bg-brand-700 transition">Start Ordering</Link>
+          </div>
         )}
 
         {!loading && orders.length > 0 && (
           <div className="space-y-4">
             {orders.map((o: any) => (
-              <div key={o.id} className="bg-white p-4 rounded-xl shadow border">
-                <div className="flex items-center justify-between mb-2">
+              <div key={o.id} className="bg-white p-5 rounded-2xl shadow-md border border-gray-100 hover:shadow-lg transition">
+                <div className="flex items-center justify-between mb-3">
                   <div>
-                    <p className="font-semibold">Order #{o.id.slice(0, 8)}</p>
-                    <p className="text-sm text-gray-600">{new Date(o.placedAt).toLocaleString()}</p>
+                    <p className="font-semibold text-gray-900">Order #{o.id.slice(0, 8)}</p>
+                    <p className="text-sm text-gray-500">{new Date(o.placedAt).toLocaleString()}</p>
                   </div>
                   <div className="text-right">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusColor[o.status] || "bg-gray-100 text-gray-700"}`}>
-                      {o.status}
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColor[o.status] || "bg-gray-100 text-gray-700"}`}>
+                      {statusEmoji[o.status] || "📦"} {o.status}
                     </span>
-                    <p className="font-bold mt-1">₹{o.totalAmount}</p>
+                    <p className="font-bold mt-2 text-brand-700">₹{o.totalAmount}</p>
                   </div>
                 </div>
                 {o.items && (
-                  <div className="text-sm text-gray-700 border-t pt-2 mt-2">
+                  <div className="text-sm text-gray-700 border-t pt-3 mt-2 space-y-1">
                     {o.items.map((it: any) => (
-                      <p key={it.id}>
-                        {it.quantity}× {it.dishName} — ₹{it.subtotal} <span className="text-gray-500">({it.restaurantName})</span>
+                      <p key={it.id} className="flex justify-between">
+                        <span>{it.quantity}× {it.dishName} <span className="text-gray-400">({it.restaurantName})</span></span>
+                        <span className="font-medium">₹{it.subtotal}</span>
                       </p>
                     ))}
                   </div>
