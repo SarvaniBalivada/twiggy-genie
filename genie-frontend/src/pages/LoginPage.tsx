@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 export default function LoginPage() {
   const { login, token, setToken } = useAuth();
+  const [searchParams] = useSearchParams();
+  const from = searchParams.get("from") || "/chat";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,7 +17,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      window.location.href = "/chat";
+      window.location.href = from;
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed");
     } finally {
@@ -35,7 +37,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (data.token) {
         setToken(data.token);
-        window.location.href = "/chat";
+        window.location.href = from;
       } else {
         setError("Failed to get eval token");
       }

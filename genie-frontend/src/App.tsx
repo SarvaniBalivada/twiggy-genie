@@ -9,9 +9,12 @@ import AddressPage from "./pages/AddressPage";
 import MenuPage from "./pages/MenuPage";
 import LandingPage from "./pages/LandingPage";
 
+import { useLocation } from "react-router-dom";
+
 function RequireAuth() {
   const { token } = useAuth();
-  if (!token) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!token) return <Navigate to={`/login?from=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   return <Outlet />;
 }
 
