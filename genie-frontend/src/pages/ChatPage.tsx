@@ -18,6 +18,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [cart, setCart] = useState<any>({ items: [], total: 0, itemCount: 0 });
   const [addresses, setAddresses] = useState<any[]>([]);
+  const [language, setLanguage] = useState<"english" | "hinglish">("english");
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [profile, setProfile] = useState<any>(() => ({ ...(user || {}), ...(user?.profile || {}) }));
   const [preview, setPreview] = useState<any>(null);
@@ -106,7 +107,7 @@ export default function ChatPage() {
       const res = await fetch(`${apiUrl}/api/agent/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: [...messages, userMsg], stream: false }),
+        body: JSON.stringify({ messages: [...messages, userMsg], stream: false, language }),
       });
       const data = await res.json();
       const reply = data.choices?.[0]?.message?.content || "I processed your request.";
@@ -166,7 +167,7 @@ export default function ChatPage() {
       const res = await fetch(`${apiUrl}/api/agent/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: [...messages, placeMsg], stream: false }),
+        body: JSON.stringify({ messages: [...messages, placeMsg], stream: false, language }),
       });
       const data = await res.json();
       const reply = data.choices?.[0]?.message?.content || "Order placed.";
@@ -189,7 +190,7 @@ export default function ChatPage() {
       const res = await fetch(`${apiUrl}/api/agent/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: [...messages, cancelMsg], stream: false }),
+        body: JSON.stringify({ messages: [...messages, cancelMsg], stream: false, language }),
       });
       const data = await res.json();
       const reply = data.choices?.[0]?.message?.content || "Order cancelled.";
@@ -244,6 +245,12 @@ export default function ChatPage() {
               📍 {addresses.find((a) => a.id === selectedAddressId)?.label || addresses.find((a) => a.id === selectedAddressId)?.address}
             </span>
           )}
+          <button
+            onClick={() => setLanguage((l) => (l === "english" ? "hinglish" : "english"))}
+            className="text-sm border border-brand-300 text-brand-700 px-2 py-1 rounded-lg hover:bg-brand-50"
+          >
+            {language === "english" ? "EN → HI" : "HI → EN"}
+          </button>
           <button onClick={logout} className="text-red-600 hover:underline">Logout</button>
         </div>
       </header>

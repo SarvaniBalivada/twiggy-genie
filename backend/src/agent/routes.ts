@@ -18,6 +18,7 @@ router.post("/chat", authenticate, async (req: AuthRequest, res) => {
       userId,
       messages,
       stream,
+      language: req.body?.language,
       onToken: stream ? (token) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: token } }] })}\n\n`) : undefined,
     });
 

@@ -10,6 +10,7 @@ interface AgentOptions {
   messages: any[];
   stream?: boolean;
   onToken?: (token: string) => void;
+  language?: string;
 }
 
 interface ConversationContext {
@@ -62,7 +63,7 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   try { ctx.usualDishes = await getUserUsual(opts.userId); } catch {}
 
   // Build system prompt with current context
-  const systemPrompt = buildSystemPrompt(ctx, profile);
+  const systemPrompt = buildSystemPrompt(ctx, profile, opts.language);
 
   const messagesForLLM: any[] = [
     { role: "system", content: systemPrompt },

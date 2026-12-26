@@ -1,4 +1,4 @@
-export function buildSystemPrompt(ctx: any, profile: any): string {
+export function buildSystemPrompt(ctx: any, profile: any, language?: string): string {
   const diet = ctx.diet || profile?.diet || "not set";
   const allergens = ctx.allergens?.length > 0 ? ctx.allergens.join(", ") : "none";
   const city = ctx.city || profile?.city || "not set";
@@ -52,7 +52,7 @@ prompt += "TOOL USAGE:\n";
   prompt += "- list_orders: Show past orders\n";
   prompt += "- list_addresses: Show saved delivery addresses\n";
   prompt += "- get_default_address: Get the default delivery address\n\n";
-  prompt += "LANGUAGE: Respond in English by default. If the user writes in Hinglish, you may reply in Hinglish.\n";
+  prompt += "LANGUAGE: " + (language === "hinglish" ? "Respond in Hinglish (Hindi written in Latin script mixed with English). The user prefers Hinglish. Use a mix of Hindi and English naturally." : "Respond in English by default. If the user writes in Hinglish, you may reply in Hinglish.") + "\n";
 prompt += "TIME: Current time is " + new Date().toISOString() + ". Suggest dishes based on time of day (breakfast/lunch/dinner/snacks).\n";
 prompt += "CRITICAL: When user says the combo one, first one, option 2, etc., you MUST resolve it using lastOfferedDishes and IMMEDIATELY call add_to_cart with the resolved dishId. Do NOT search again. Do NOT ask for address before adding to cart.\n";
 prompt += "CRITICAL: After adding to cart, call view_cart to confirm, then proceed to preview_order.\n";
