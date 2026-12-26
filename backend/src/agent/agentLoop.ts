@@ -176,7 +176,11 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
     }
 
     const followupData = await followupRes.json();
-    const reply = followupData.choices?.[0]?.message?.content || "";
+    let reply = followupData.choices?.[0]?.message?.content || "";
+
+    if (!reply || reply.trim() === "") {
+      reply = toolResultsSummary || "I've processed your request. How can I help you further?";
+    }
 
     await saveMessage(opts.userId, "assistant", reply, executedToolCalls);
     return { reply, toolCalls: executedToolCalls };
