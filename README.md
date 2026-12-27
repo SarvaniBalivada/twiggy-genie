@@ -14,7 +14,7 @@ AI restaurant/order platform: a backend API, an MCP server, and a React chat fro
 | M6 Evaluations | Complete | `eval/run.js`: 40/40 intents (100%), 0 constraint violations, plus 6/6 Phase 4 guardrail checks (>₹2000 requires confirmation; injected "place immediately" text does not bypass the gate), `eval/eval_report.json`. `mcp-server/waiter_e2e_verify.ts`: 15/15 waiter E2E scenarios (search/re-rank/within-minutes/re-present/add-by-position/qty/lassi/preview/place/track/cancel/injection/over-budget/no-profile). |
 | Phase 6 Order tracking & cancellation | Complete | `mcp-server/phase6_verify.ts`: 14/14 checks (track PLACED and post-simulator ACCEPTED, cancel eligible by ID and by single-order fallback, cancel DELIVERED rejected, other users' orders not disclosed, multi-order clarification, no-orders message, pending-preview decline regression) plus 3 backend cases in `src/orders/phase6.test.ts` |
 | Phase 7 AI & MCP integration | Complete | `mcp-server/phase7_verify.ts`: 18/18 (LLM streaming + tool calls + tool results + conversation context, HTTP 500/missing-key error handling, fallback to deterministic agent without bypassing confirmation, complete 7-step conversation). `mcp-server/external_mcp_client_verify.ts`: 12/12 (raw JSON-RPC client with initialize + all 14 tools, plus MCP Inspector CLI). `mcp-server/llm_agent_verify.ts`: 5/5. `mcp-server/phase15_verify.ts`: 15/15 (eval rate limit/validation, register→profile→cart, JWT fail-closed, ETA speed config, LLM proxy server-side key, missing-secret fail-closed). Real-provider request pending an API key (see below). |
-| Engineering | Complete | Backend `tsc` clean, 44 tests pass (11 api, 19 safety, 11 guardrails, 3 Phase 6 tracking/cancellation); frontend `tsc` + build clean; MCP `tsc` clean; 15 waiter E2E checks pass; README + ARCHITECTURE |
+| Engineering | Complete | Backend `tsc` clean, 47 tests pass (11 api, 22 safety incl. 3 eval-token, 11 guardrails, 3 Phase 6 tracking/cancellation); frontend `tsc` + build clean; MCP `tsc` clean; 15 waiter E2E checks pass; README + ARCHITECTURE |
 
 ## Architecture
 
@@ -49,7 +49,7 @@ npx tsx src/seed.ts                  # loads 120 restaurants / 3000 dishes (idem
 npm run dev                          # :4000
 ```
 
-Test command (44 tests):
+Test command (47 tests):
 ```powershell
 npm test
 ```
@@ -90,7 +90,7 @@ Open `http://localhost:5173`. Without an LLM API key (`VITE_LLM_API_KEY`), the a
 - The Genie agent intercepts "track my order"/"cancel order <id>" before the checkout-confirmation gate, so tracking/cancellation never gets mistaken for a pending-preview decline. Without an ID it uses `list_orders`; one order is acted on, multiple orders produce a clarification list (`• id — restaurant — status — ₹total`), and no orders returns a helpful message.
 - Cancellation respects backend rules: PLACED/ACCEPTED/PREPARING/OUT_FOR_DELIVERY can be cancelled; DELIVERED and CANCELLED return "Order cannot be cancelled". Another user's order returns "Order not found" (no details leaked). Tracking never exposes internal dish IDs — replies use dish names, restaurant, quantities, prices, total, status, ETA and placed time.
 
-Auth: `Authorization: Bearer <jwt>` (same `JWT_SECRET` as backend). Obtain via `POST /api/auth/login`. Endpoint: `POST :4001/mcp` with `Accept: application/json, text/event-stream`.
+Auth: `Authorization: Bearer <jwt>` (same `JWT_SECRET` as backend). Obtain via `POST /api/auth/login`, or programmatically via `POST /api/eval/token` with a JSON profile `{"diet":"veg|jain|eggetarian|nonveg","allergens":[...],"city":"...","budget":500}` which creates a fresh user and returns `{"token":"..."}` (used by the automated grader). Endpoint: `POST :4001/mcp` with `Accept: application/json, text/event-stream`.
 
 Runs all 40 supplied intents end-to-end through the actual Commerce API + MCP flow, verifying diet/allergen/budget/confirmation constraints programmatically.
 
@@ -121,7 +121,7 @@ Verified end-to-end: a veg + peanut-allergy user in Hyderabad receives only veg,
 
 ## Testing
 
-- Backend: `npm test` (vitest) → 44 tests pass across `api.test.ts` (11), `safety.test.ts` (19), `guardrails.test.ts` (11, incl. fail-closed on null/non-array/missing dish allergens), and `src/orders/phase6.test.ts` (3 tracking/cancellation cases). Registration creates a default profile; the 409 "dietary profile" path applies when it is absent.
+- Backend: `npm test` (vitest) → 47 tests pass across `api.test.ts` (11), `safety.test.ts` (22, incl. 3 eval-token), `guardrails.test.ts` (11, incl. fail-closed on null/non-array/missing dish allergens), and `src/orders/phase6.test.ts` (3 tracking/cancellation cases). Registration creates a default profile; the 409 "dietary profile" path applies when it is absent. The `/api/eval/token` endpoint creates a fresh user with a supplied profile (diet/allergens/city/budget) and returns a bearer token usable as the MCP credential.
 - Frontend: `npx tsc --noEmit` and `npm run build` clean.
 - MCP: `node mcp.test.js` → 24/24 pass (14 tools incl. cart management, `list_orders`, `list_addresses`/`get_default_address`).
 - Eval: `node eval/run.js` → 40/40 intents pass, 0 constraint violations, plus 6/6 Phase 4 guardrails (~15.55 tool calls / ~137ms per task).
