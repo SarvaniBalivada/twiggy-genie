@@ -85,13 +85,14 @@ export default function ChatPage() {
   async function refreshCart() {
     if (!token) return;
     const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
-    try {
-      const res = await fetch(`${apiUrl}/api/cart/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      setCart(data);
-    } catch {}
+     try {
+       const res = await fetch(`${apiUrl}/api/cart/`, {
+         headers: { Authorization: `Bearer ${token}` },
+       });
+       const data = await res.json();
+       console.log("refreshCart", res.status, data);
+       setCart(data);
+     } catch (e) { console.error("refreshCart error", e); }
   }
 
   async function handleSend() {
