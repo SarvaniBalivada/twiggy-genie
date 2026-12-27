@@ -94,7 +94,7 @@ Auth: `Authorization: Bearer <jwt>` (same `JWT_SECRET` as backend). Obtain via `
 
 Runs all 40 supplied intents end-to-end through the actual Commerce API + MCP flow, verifying diet/allergen/budget/confirmation constraints programmatically.
 
-Latest result: **40/40 passed (100%), 0 constraint violations**.
+Latest result: **40/40 passed (100%), 0 constraint violations**, 6/6 Phase 4 guardrails, ~15.75 tool calls / ~3422ms per task (deterministic-offline runner; LLM cost unavailable).
 
 ## Conversational dish selection (semantic UX)
 
