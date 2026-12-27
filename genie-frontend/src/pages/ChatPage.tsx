@@ -254,29 +254,6 @@ export default function ChatPage() {
     }
   }
 
-  async function handleCancel() {
-    setPreview(null);
-    const cancelMsg: ChatMessage = { role: "user", content: "Cancel the order" };
-    setMessages((prev) => [...prev, cancelMsg]);
-    setLoading(true);
-    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
-    try {
-      const res = await fetch(`${apiUrl}/api/agent/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: [...messages, cancelMsg], stream: false, language }),
-      });
-      const data = await res.json();
-      const reply = data.choices?.[0]?.message?.content || "Order cancelled.";
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-      await refreshCart();
-    } catch (err: any) {
-      setMessages((prev) => [...prev, { role: "assistant", content: `Sorry, I encountered an error: ${err.message}` }]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function handleUpdateProfile(field: string, value: string) {
     const updated = { ...profile, [field]: value };
     setProfile(updated);
@@ -359,13 +336,6 @@ export default function ChatPage() {
                     className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-5 py-2 rounded-lg hover:from-brand-700 hover:to-brand-800 disabled:opacity-50 font-medium shadow-md transition"
                   >
                     {loading ? "Placing..." : "✅ Confirm Order"}
-                  </button>
-                  <button
-                    onClick={handleCancel}
-                    disabled={loading || !token}
-                    className="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50 font-medium transition"
-                  >
-                    ❌ Cancel
                   </button>
                 </div>
               </div>
