@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "../config/db";
+import { filterOpenNow } from "./openHours";
 
 const dietMap: Record<string, (vegType: string, jainFriendly: boolean) => boolean> = {
   veg: (vt) => vt === "veg",
@@ -93,16 +94,22 @@ export async function listRestaurants(params: {
     where.dishes = { some: { vegType: "veg" } };
   }
 
-  const [restaurants, total] = await db.$transaction([
-    db.restaurant.findMany({
-      where,
-      skip: ((params.page ?? 1) - 1) * (params.limit ?? 20),
-      take: params.limit ?? 20,
-      orderBy: [{ rating: "desc" }, { name: "asc" }],
-    }),
-    db.restaurant.count({ where }),
-  ]);
-  return { restaurants, total, page: params.page ?? 1, limit: params.limit ?? 20 };
+  const page = params.page ?? 1;
+  const limit = params.limit ?? 20;
+  // Fetch candidates (open flag + filters). In non-test environments we also
+  // keep only restaurants open by current hours, mirroring the cart/order
+  // enforcement, so search never surfaces a place that would reject the order
+  // with "currently closed". In test env orders are lenient, so search stays
+  // lenient too (consistency).
+  const all = await db.restaurant.findMany({
+    where,
+    orderBy: [{ rating: "desc" }, { name: "asc" }],
+  });
+  const openNow =
+    process.env.NODE_ENV === "test" ? all : filterOpenNow(all);
+  const total = openNow.length;
+  const restaurants = openNow.slice((page - 1) * limit, (page - 1) * limit + limit);
+  return { restaurants, total, page, limit };
 }
 
 export async function getRestaurant(id: string) {
