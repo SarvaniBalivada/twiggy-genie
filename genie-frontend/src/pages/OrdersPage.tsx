@@ -9,31 +9,39 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const ACTIVE_STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"];
-
-  const fetchOrders = () => {
+  useEffect(() => {
     if (!token) return;
+    setLoading(true);
     fetch(`${API_URL}/api/orders/history`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     })
       .then((r) => r.json())
       .then((d) => setOrders(d.orders || []))
-      .catch(() => setOrders([]));
-  };
-
-  useEffect(() => {
-    fetchOrders();
+      .catch(() => setOrders([]))
+      .finally(() => setLoading(false));
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible" && token) {
-        fetchOrders();
+        fetch(`${API_URL}/api/orders/history`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        })
+          .then((r) => r.json())
+          .then((d) => setOrders(d.orders || []))
+          .catch(() => setOrders([]));
       }
     };
 
     const handleFocus = () => {
       if (token) {
-        fetchOrders();
+        fetch(`${API_URL}/api/orders/history`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        })
+          .then((r) => r.json())
+          .then((d) => setOrders(d.orders || []))
+          .catch(() => setOrders([]));
       }
     };
 
@@ -44,27 +52,6 @@ export default function OrdersPage() {
       document.removeEventListener("focus", handleFocus);
     };
   }, [token]);
-
-  async function handleCancelOrder(orderId: string) {
-    if (!window.confirm("Cancel this order?")) return;
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/api/orders/${orderId}/cancel`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        alert(d.error || "Could not cancel order");
-        return;
-      }
-      fetchOrders();
-    } catch (err: any) {
-      alert(err.message || "Could not cancel order");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   const statusColor: Record<string, string> = {
     PLACED: "bg-blue-100 text-blue-700",
@@ -133,15 +120,6 @@ export default function OrdersPage() {
                     </span>
                     <p className="font-bold mt-2 text-brand-700">₹{o.totalAmount}</p>
                   </div>
-                  {ACTIVE_STATUSES.includes(o.status) && (
-                    <button
-                      onClick={() => handleCancelOrder(o.id)}
-                      disabled={loading}
-                      className="bg-red-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition"
-                    >
-                      Cancel Order
-                    </button>
-                  )}
                 </div>
                 {o.items && (
                   <div className="text-sm text-gray-700 border-t pt-3 mt-2 space-y-1">
