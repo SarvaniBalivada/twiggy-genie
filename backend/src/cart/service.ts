@@ -16,10 +16,16 @@ function isWithinOpenHours(openHours: string): boolean {
   const parts = openHours.split("-");
   const [sh, sm] = parts[0].trim().split(":").map(Number);
   const [eh, em] = parts[1].trim().split(":").map(Number);
+
+  // App operates in IST (UTC+5:30); Render server runs in UTC.
+  // Convert server UTC time to IST before comparing against open hours.
   const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), sh, sm);
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eh, em);
-  const t = now.getTime();
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const istTime = new Date(now.getTime() + istOffsetMs);
+
+  const start = new Date(istTime.getFullYear(), istTime.getMonth(), istTime.getDate(), sh, sm);
+  const end = new Date(istTime.getFullYear(), istTime.getMonth(), istTime.getDate(), eh, em);
+  const t = istTime.getTime();
   return t >= start.getTime() && t <= end.getTime();
 }
 
