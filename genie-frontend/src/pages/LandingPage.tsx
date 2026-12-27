@@ -23,7 +23,7 @@ export default function LandingPage() {
           </a>
         </div>
         <p className="mt-6 text-sm text-gray-500">
-          Or click <strong>"Get Demo Eval Token"</strong> on the login page for instant access.
+          Sign up or log in to start ordering.
         </p>
       </section>
 

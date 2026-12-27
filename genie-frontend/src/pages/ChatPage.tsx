@@ -150,6 +150,12 @@ export default function ChatPage() {
         ...prev,
         { role: "assistant", content: `Order placed! Order ID: ${order.order?.id || "N/A"}` },
       ]);
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+      fetch(`${apiUrl}/api/chat/message`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role: "assistant", content: `Order placed! Order ID: ${order.order?.id || "N/A"}` }),
+      }).catch(() => {});
       setPreview(null);
       await refreshCart();
     } catch (err: any) {
