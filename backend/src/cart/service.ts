@@ -34,9 +34,8 @@ export async function addToCart(userId: string, body: any) {
   }
   const allergens = Array.isArray(profile.allergens) ? (profile.allergens as string[]) : [];
   const check = dishAllowedByDiet(dish, profile.diet, allergens);
-  let warning: string | undefined;
   if (!check.allowed) {
-    warning = check.reason ?? "Dish may not match your dietary profile";
+    return { error: check.reason ?? "Dish does not match your dietary profile", status: 403 };
   }
   if (!dish.restaurant || !dish.restaurant.isOpen) {
     return { error: "The restaurant for this dish is not accepting orders", status: 400 };
@@ -53,7 +52,7 @@ export async function addToCart(userId: string, body: any) {
     include: { dish: true },
   });
 
-  return { cartItem, warning, status: 200 };
+  return { cartItem, status: 200 };
 }
 
 export async function viewCart(userId: string) {

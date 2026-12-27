@@ -11,7 +11,7 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
   if ("error" in result) {
     return res.status(result.status!).json({ error: result.error, details: result.details });
   }
-  return res.status(200).json({ ...result.cartItem, warning: result.warning });
+  return res.status(200).json(result.cartItem);
 });
 
 router.get("/", authenticate, async (req: AuthRequest, res) => {
