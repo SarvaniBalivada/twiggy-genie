@@ -343,12 +343,16 @@ export default function ChatPage() {
         </div>
 
         <div className="w-80 bg-white border-l flex flex-col shadow-lg">
-          <ToolTracePanel messages={messages} />
-          <div className="flex-1 overflow-y-auto border-t border-gray-200">
-            <div className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-4 py-3 sticky top-0 z-10">
-              <h2 className="font-bold text-lg">🛒 Your Cart</h2>
+          <div className="flex-1 overflow-y-auto">
+            <ToolTracePanel messages={messages} />
+            <div className="pt-4 border-t border-gray-200">
+              <div className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-4 py-3 sticky top-0 z-10">
+                <h2 className="font-bold text-lg">🛒 Your Cart</h2>
+              </div>
+              <div className="flex-1 overflow-y-auto px-2 pb-4">
+                <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
+              </div>
             </div>
-            <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
           </div>
         </div>
       </div>

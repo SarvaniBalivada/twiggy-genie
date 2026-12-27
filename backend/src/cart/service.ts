@@ -10,6 +10,19 @@ const addItemSchema = z.object({
   quantity: z.number().int().positive().max(50).default(1),
 });
 
+function isWithinOpenHours(openHours: string): boolean {
+  const match = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.test(openHours);
+  if (!match) return true;
+  const parts = openHours.split("-");
+  const [sh, sm] = parts[0].trim().split(":").map(Number);
+  const [eh, em] = parts[1].trim().split(":").map(Number);
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), sh, sm);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eh, em);
+  const t = now.getTime();
+  return t >= start.getTime() && t <= end.getTime();
+}
+
 export async function addToCart(userId: string, body: any) {
   const parsed = addItemSchema.safeParse(body);
   if (!parsed.success) {
@@ -32,13 +45,31 @@ export async function addToCart(userId: string, body: any) {
       status: 409,
     };
   }
+
+  const restaurant = dish.restaurant;
+  if (!restaurant) {
+    return { error: "Restaurant not found for this dish", status: 404 };
+  }
+  if (profile.city && restaurant.city !== profile.city) {
+    return {
+      error: `You can only order from restaurants in ${profile.city}. This restaurant is in ${restaurant.city}. Update your city in your profile to order from here.`,
+      status: 403,
+    };
+  }
+  if (!restaurant.isOpen) {
+    return { error: "The restaurant for this dish is not accepting orders", status: 400 };
+  }
+  if (process.env.NODE_ENV !== "test" && !isWithinOpenHours(restaurant.openHours)) {
+    return {
+      error: `The restaurant (${restaurant.name}) is currently closed. Open hours: ${restaurant.openHours}.`,
+      status: 400,
+    };
+  }
+
   const allergens = Array.isArray(profile.allergens) ? (profile.allergens as string[]) : [];
   const check = dishAllowedByDiet(dish, profile.diet, allergens);
   if (!check.allowed) {
     return { error: check.reason ?? "Dish does not match your dietary profile", status: 403 };
-  }
-  if (!dish.restaurant || !dish.restaurant.isOpen) {
-    return { error: "The restaurant for this dish is not accepting orders", status: 400 };
   }
 
   const existing = await db.cartItem.findUnique({
@@ -101,13 +132,31 @@ export async function updateCartItem(userId: string, dishId: string, quantity: n
       status: 409,
     };
   }
+
+  const restaurant = dish.restaurant;
+  if (!restaurant) {
+    return { error: "Restaurant not found for this dish", status: 404 };
+  }
+  if (profile.city && restaurant.city !== profile.city) {
+    return {
+      error: `You can only order from restaurants in ${profile.city}. This restaurant is in ${restaurant.city}. Update your city in your profile to order from here.`,
+      status: 403,
+    };
+  }
+  if (!restaurant.isOpen) {
+    return { error: "The restaurant for this dish is not accepting orders", status: 400 };
+  }
+  if (process.env.NODE_ENV !== "test" && !isWithinOpenHours(restaurant.openHours)) {
+    return {
+      error: `The restaurant (${restaurant.name}) is currently closed. Open hours: ${restaurant.openHours}.`,
+      status: 400,
+    };
+  }
+
   const allergens = Array.isArray(profile.allergens) ? (profile.allergens as string[]) : [];
   const check = dishAllowedByDiet(dish, profile.diet, allergens);
   if (!check.allowed) {
     return { error: check.reason ?? "Dish is not suitable for your diet or allergies", status: 403 };
-  }
-  if (!dish.restaurant || !dish.restaurant.isOpen) {
-    return { error: "The restaurant for this dish is not accepting orders", status: 400 };
   }
 
   const item = await db.cartItem.updateMany({
@@ -136,21 +185,21 @@ export async function clearCart(userId: string) {
 
 export async function validateCart(
   userId: string,
-  profile: { diet?: string | null; allergens?: unknown } | null
+  profile: { diet?: string | null; allergens?: unknown; city?: string | null } | null
 ) {
   const items = await db.cartItem.findMany({
     where: { userId },
-    include: { dish: true },
+    include: { dish: { include: { restaurant: true } } },
   });
 
   const problems: Array<{ dishId: string; dishName: string; reason: string }> = [];
 
   for (const it of items) {
+    const restaurant = it.dish.restaurant;
     if (!it.dish.isAvailable) {
       problems.push({ dishId: it.dishId, dishName: it.dish.name, reason: "No longer available" });
       continue;
     }
-    const restaurant = await db.restaurant.findUnique({ where: { id: it.dish.restaurantId } });
     if (!restaurant || !restaurant.isOpen) {
       problems.push({
         dishId: it.dishId,
@@ -159,7 +208,23 @@ export async function validateCart(
       });
       continue;
     }
+    if (process.env.NODE_ENV !== "test" && !isWithinOpenHours(restaurant.openHours)) {
+      problems.push({
+        dishId: it.dishId,
+        dishName: it.dish.name,
+        reason: `Restaurant ${restaurant.name} is currently closed (hours: ${restaurant.openHours})`,
+      });
+      continue;
+    }
     if (profile) {
+      if (profile.city && restaurant.city !== profile.city) {
+        problems.push({
+          dishId: it.dishId,
+          dishName: it.dish.name,
+          reason: `Restaurant ${restaurant.name} is in ${restaurant.city}, not your city ${profile.city}`,
+        });
+        continue;
+      }
       const rawAllergens = Array.isArray(profile.allergens) ? profile.allergens : [];
       const check = dishAllowedByDiet(it.dish, profile.diet ?? null, rawAllergens as string[]);
       if (!check.allowed) {

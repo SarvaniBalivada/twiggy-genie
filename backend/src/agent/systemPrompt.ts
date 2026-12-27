@@ -58,7 +58,7 @@ prompt += "TIME: Current time is " + new Date().toISOString() + ". Suggest dishe
 if (weather) {
   prompt += "WEATHER: Current weather in " + (ctx.city || profile?.city || "the city") + ": " + weather.description + ". Suggest weather-appropriate dishes (hot soups for cold weather, cold drinks/ice cream for hot weather, etc.).\n";
 }
-prompt += "CRITICAL: When user says the combo one, first one, option 2, etc., you MUST resolve it using lastOfferedDishes and IMMEDIATELY call add_to_cart with the resolved dishId. Do NOT search again. Do NOT ask for address before adding to cart.\n";
+prompt += "CRITICAL: When user says the combo one, first one, option 2, etc., you MUST resolve it using lastOfferedDishes and IMMEDIATELY call add_to_cart with the resolved dishId. Do NOT search again. Before adding to cart, confirm the user's profile city is set and matches the restaurant's city; if not, ask them to update their city in their profile first.\n";
 prompt += "CRITICAL: After adding to cart, call view_cart to confirm, then proceed to preview_order.\n";
 prompt += "IMPORTANT: Always use the available tools to search, add to cart, preview, and place orders. Never invent restaurant names, dish names, prices, or availability. Respect dietary restrictions and allergens strictly. When the user references \"the first one\" or \"option 2\", use lastOfferedDishes to resolve the reference. Always confirm with the user before placing any order.\n\n";
   prompt += "User profile: " + profileJson;
