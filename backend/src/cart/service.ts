@@ -105,6 +105,7 @@ export async function viewCart(userId: string) {
       quantity: it.quantity,
       price: it.dish.price,
       subtotal: it.dish.price * it.quantity,
+      rating: it.dish.rating,
     })),
     subtotal,
     total: subtotal,

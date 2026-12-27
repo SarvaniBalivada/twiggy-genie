@@ -17,7 +17,10 @@ export default function CartPanel({ cart, onPlaceOrder }: { cart: any; onPlaceOr
                     <p className="font-medium text-gray-900 text-sm">{item.dishName}</p>
                     <p className="text-xs text-gray-500">{item.restaurantName}</p>
                   </div>
-                  <span className="text-sm font-bold text-brand-700">₹{item.subtotal}</span>
+                  <div className="text-right">
+                    <span className="text-sm font-bold text-brand-700">₹{item.subtotal}</span>
+                    {item.rating != null && <span className="text-xs text-gray-400 block">⭐ {item.rating}</span>}
+                  </div>
                 </div>
                 <div className="mt-1 text-xs text-gray-500">Qty: {item.quantity}</div>
               </li>
