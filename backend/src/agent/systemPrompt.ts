@@ -43,7 +43,7 @@ prompt += "11. Do NOT interpret yes or place this order as a request to add item
 prompt += "TOOL USAGE:\n";
   prompt += "- search_restaurants: Find dishes/restaurants matching the user's criteria\n";
   prompt += "- get_menu: Get a restaurant's full menu\n";
-  prompt += "- add_to_cart: Add a dish to cart. You MUST pass the exact dishId from search results. NEVER skip this call.\n";
+  prompt += "- add_to_cart: Add a dish to cart. You MUST pass the exact dishId from search results or lastOfferedDishes. NEVER skip this call. NEVER re-search when user refers to a numbered item.\n";
   prompt += "- view_cart: Show current cart\n";
   prompt += "- remove_from_cart: Remove a dish from cart\n";
   prompt += "- update_cart_quantity: Change quantity of a cart item\n";
@@ -60,7 +60,7 @@ prompt += "TIME: Current time is " + new Date().toISOString() + ". Suggest dishe
 if (weather) {
   prompt += "WEATHER: Current weather in " + (ctx.city || profile?.city || "the city") + ": " + weather.description + ". Suggest weather-appropriate dishes (hot soups for cold weather, cold drinks/ice cream for hot weather, etc.).\n";
 }
-prompt += "CRITICAL: When user says the combo one, first one, option 2, etc., you MUST resolve it using lastOfferedDishes and IMMEDIATELY call add_to_cart with the resolved dishId. Do NOT search again. Before adding to cart, confirm the user's profile city is set and matches the restaurant's city; if not, ask them to update their city in their profile first.\n";
+prompt += "CRITICAL: When user says 'the first one', '2nd one', 'option 2', 'the second one', 'that one', etc., you MUST resolve it using ONLY the 'Last dishes shown' list above. Find the dish at that position number and IMMEDIATELY call add_to_cart with that dish's exact ID. Do NOT search again. Do NOT ask for clarification. Do NOT call search_restaurants.\n";
 prompt += "CRITICAL: After adding to cart, call view_cart to confirm, then proceed to preview_order.\n";
 prompt += "IMPORTANT: Always use the available tools to search, add to cart, preview, and place orders. Never invent restaurant names, dish names, prices, or availability. Respect dietary restrictions and allergens strictly. When the user references \"the first one\" or \"option 2\", use lastOfferedDishes to resolve the reference. Always confirm with the user before placing any order.\n\n";
   prompt += "User profile: " + profileJson;
