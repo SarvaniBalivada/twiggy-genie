@@ -65,14 +65,16 @@ function friendlyResult(name: string, result: any): string {
 }
 
 export default function ToolTracePanel({ messages }: { messages: ChatMessage[] }) {
-  const traces: Array<{ name: string; label: string; args: string; result: string; ok: boolean; time: string }> = [];
+  const latest: Array<{ name: string; label: string; args: string; result: string; ok: boolean; time: string }> = [];
 
-  for (const m of messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
     if (m.role !== "assistant" || !m.toolCalls) continue;
-    for (const tc of m.toolCalls) {
+    for (let j = m.toolCalls.length - 1; j >= 0; j--) {
+      const tc = m.toolCalls[j];
       const res = tc.result || {};
       const ok = res.ok !== false && !res.error && res.status !== 400 && res.status !== 403 && res.status !== 404 && res.status !== 500;
-      traces.push({
+      latest.push({
         name: tc.name,
         label: FRIENDLY_LABEL[tc.name] || tc.name,
         args: friendlyArgs(tc.name, tc.args),
@@ -80,10 +82,12 @@ export default function ToolTracePanel({ messages }: { messages: ChatMessage[] }
         ok,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       });
+      break; // only the last tool call of the latest assistant turn
     }
+    break; // only the latest assistant message
   }
 
-  if (traces.length === 0) return null;
+  if (latest.length === 0) return null;
 
   return (
     <div className="flex-1 bg-gray-50 border-t border-gray-200 p-3 overflow-y-auto">
@@ -92,7 +96,7 @@ export default function ToolTracePanel({ messages }: { messages: ChatMessage[] }
         <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">What Genie did</span>
       </div>
       <div className="space-y-2">
-        {traces.map((t, i) => (
+        {latest.map((t, i) => (
           <div key={i} className="flex items-start gap-2 px-2 py-2 rounded-lg border border-gray-100 bg-white/60">
             <span className={`text-xs rounded-full px-2 py-0.5 ${t.ok ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
               {t.ok ? "✓" : "✗"}
