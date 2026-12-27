@@ -334,6 +334,10 @@ export async function cancelOrder(orderId: string, userId: string) {
     data: { status: "CANCELLED" },
     include: { items: true },
   });
+
+  // Cancelled orders free the cart for the user
+  await db.cartItem.deleteMany({ where: { userId } });
+
   return { order: updated };
 }
 

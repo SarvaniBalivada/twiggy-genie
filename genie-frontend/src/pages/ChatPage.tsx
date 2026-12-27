@@ -5,6 +5,7 @@ import { ChatMessage, ToolCall } from "../types/chat";
 import { MCPClient } from "../services/mcpClient";
 import ChatWindow from "../components/ChatWindow";
 import CartPanel from "../components/CartPanel";
+import ToolTracePanel from "../components/ToolTracePanel";
 
 export default function ChatPage() {
   const { user, token, logout, updateProfile } = useAuth();
@@ -137,6 +138,7 @@ export default function ChatPage() {
 
   async function handleConfirm() {
     if (!preview?.confirmationId || !token || loading) return;
+    mcp.setToken(token);
     setLoading(true);
     try {
       const res = await mcp.callTool("place_order", {
@@ -341,10 +343,13 @@ export default function ChatPage() {
         </div>
 
         <div className="w-80 bg-white border-l flex flex-col shadow-lg">
-          <div className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-4 py-3">
-            <h2 className="font-bold text-lg">🛒 Your Cart</h2>
+          <ToolTracePanel messages={messages} />
+          <div className="flex-1 overflow-y-auto border-t border-gray-200">
+            <div className="bg-gradient-to-r from-brand-600 to-brand-700 text-white px-4 py-3 sticky top-0 z-10">
+              <h2 className="font-bold text-lg">🛒 Your Cart</h2>
+            </div>
+            <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
           </div>
-          <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
         </div>
       </div>
     </div>

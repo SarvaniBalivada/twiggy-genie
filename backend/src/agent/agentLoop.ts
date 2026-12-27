@@ -155,14 +155,14 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
     const toolResultsSummary = executedToolCalls
       .map((tc) => {
         if (tc.error) return `Tool ${tc.name} failed: ${tc.error}`;
-        return `Tool ${tc.name} succeeded: ${JSON.stringify(tc.result).slice(0, 500)}`;
+        return friendlyToolSummary(tc.name, tc.args, tc.result);
       })
       .join("\n");
 
     const followupMessages: any[] = [
       { role: "system", content: systemPrompt },
       ...opts.messages,
-      { role: "assistant", content: "I have the search results ready." },
+      { role: "assistant", content: "I have the results ready." },
       { role: "user", content: `Here are the tool results:\n${toolResultsSummary}\n\nPlease summarize these results into a helpful response for the customer. Keep it concise and friendly. Mention specific dish names, prices, and restaurant names from the results. Do not include raw tool output or JSON in your response.` },
     ];
 
@@ -188,7 +188,7 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
     let reply = followupData.choices?.[0]?.message?.content || "";
 
     if (!reply || reply.trim() === "") {
-      reply = toolResultsSummary || "I've processed your request. How can I help you further?";
+      reply = `Done. ${toolResultsSummary} How can I help you further?`;
     }
 
     await saveMessage(opts.userId, "assistant", reply, executedToolCalls);
@@ -200,8 +200,53 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   return { reply: message.content || "", toolCalls: [] };
 }
 
+function friendlyToolSummary(name: string, args: any, result: any): string {
+  if (!result) return `${name}: no result`;
+  const r: any = result;
+  switch (name) {
+    case "add_to_cart": {
+      const dish = r.dish?.name || r.dishName || "item";
+      const qty = r.quantity ?? 1;
+      return `Added ${qty}x ${dish} to cart`;
+    }
+    case "view_cart":
+    case "get_cart": {
+      const items = r.items || r.cart?.items || [];
+      const total = r.total ?? r.cart?.total ?? 0;
+      return `Cart has ${items.length ?? 0} item(s), total ₹${total}`;
+    }
+    case "preview_order": {
+      return `Order preview ready · ₹${r.total ?? 0}`;
+    }
+    case "place_order": {
+      return `Order placed · ${r.orderId ?? r.order?.id ?? "order"}`;
+    }
+    case "cancel_order": {
+      return "Order cancelled";
+    }
+    case "search_restaurants": {
+      return `Found ${r.restaurants?.length ?? r.total ?? 0} restaurant(s)`;
+    }
+    case "get_menu": {
+      return `Menu loaded · ${r.dishes?.length ?? 0} dish(es)`;
+    }
+    case "get_default_address": {
+      return `Address: ${r.address?.label || r.address?.address || "found"}`;
+    }
+    case "get_weather": {
+      return `Weather: ${r.temp ?? ""}°C, ${r.condition ?? ""}`;
+    }
+    case "track_order": {
+      return `Order status: ${r.status ?? "tracking"}`;
+    }
+    default: {
+      const ok = r.ok !== false && !r.error && r.status !== 400 && r.status !== 403 && r.status !== 404 && r.status !== 500;
+      return ok ? `${name}: done` : `${name}: ${r.error || "completed"}`;
+    }
+  }
+}
+
 function updateContextFromTool(ctx: ConversationContext, toolName: string, args: any, result: any): void {
-  // Track search results for re-presentation
   if (toolName === "search_restaurants" && result.dishes) {
     ctx.lastOfferedDishes = result.dishes.slice(0, 10).map((d: any) => ({
       id: d.id,

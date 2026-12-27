@@ -1,4 +1,4 @@
-import { ChatMessage, ToolCall } from "../types/chat";
+import { ChatMessage } from "../types/chat";
 
 export default function ChatWindow({ messages, loading, streaming }: { messages: ChatMessage[]; loading: boolean; streaming?: string }) {
   return (
@@ -18,19 +18,6 @@ export default function ChatWindow({ messages, loading, streaming }: { messages:
             }`}
           >
             <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
-            {m.toolCalls && m.toolCalls.length > 0 && (
-              <div className="mt-2 p-2 bg-gray-50 rounded-lg border border-gray-200">
-                <p className="text-xs font-semibold text-gray-600 mb-1">🔧 Tool calls:</p>
-                {m.toolCalls.map((tc, i) => (
-                  <div key={i} className="text-xs text-gray-600 font-mono mb-1">
-                    <span className="text-brand-700">{tc.name}</span>
-                    {tc.args && Object.keys(tc.args).length > 0 && (
-                      <span className="text-gray-500">({JSON.stringify(tc.args).slice(0, 60)})</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
             </div>
             {m.role === "user" && (
             <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-sm text-white flex-shrink-0">👤</div>
