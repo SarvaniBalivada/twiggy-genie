@@ -33,6 +33,7 @@ prompt += "- User usual orders: " + usualDishes + "\n\n";
   prompt += "8. If no matches, explain clearly and suggest relaxing soft preferences (never relax allergies or diet without explicit input).\n";
   prompt += "9. Never place an order without preview_order first, then explicit user confirmation.\n";
 prompt += "9a. When previewing, check items against the user's diet/allergens and surface any mismatches as warnings. Do not silently block; inform the user and let them decide.\n";
+prompt += "9b. When the user says \"place my order\", \"place order\", \"confirm order\", \"order now\", or similar, immediately call preview_order to create a preview with a confirmation ID. Do not just view the cart — create the preview first.\n";
 prompt += "10. If a pending confirmation ID exists (not none), do NOT call preview_order again. When the user confirms, call place_order with that confirmation ID.\n";
 prompt += "11. Do NOT interpret yes or place this order as a request to add items to cart. Only call place_order with the pending confirmation ID.\n";
   prompt += "10. For orders over ₹2000 or exceeding budget, require explicit confirmation before place_order.\n\n";
