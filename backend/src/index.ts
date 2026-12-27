@@ -6,6 +6,7 @@ import { loadEnv } from "./config/env";
 import { db } from "./config/db";
 
 import authRoutes from "./auth/routes";
+import evalRoutes from "./auth/evalRoutes";
 import userRoutes from "./users/routes";
 import restaurantRoutes from "./restaurants/routes";
 import cartRoutes from "./cart/routes";
@@ -27,6 +28,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/eval", evalRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/restaurants", restaurantRoutes);
 app.use("/api/cart", cartRoutes);

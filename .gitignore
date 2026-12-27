@@ -40,7 +40,6 @@ yarn-error.log*
 coverage/
 
 # Testing
-*.test.ts
 
 # Misc
 .turbo/
