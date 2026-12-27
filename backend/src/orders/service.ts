@@ -373,7 +373,11 @@ export function startOrderStatusSimulator() {
       for (const order of orders) {
         const elapsed = now.getTime() - new Date(order.updatedAt).getTime();
         if (elapsed >= STAGE_DELAY_MS) {
-          await db.order.update({ where: { id: order.id }, data: { status: next, updatedAt: now } });
+          // Atomic update: only advance if status hasn't changed (e.g. cancelled) since fetch
+          await db.order.updateMany({
+            where: { id: order.id, status: order.status },
+            data: { status: next, updatedAt: now },
+          });
         }
       }
     }

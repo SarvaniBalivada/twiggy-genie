@@ -12,11 +12,45 @@ export default function OrdersPage() {
   useEffect(() => {
     if (!token) return;
     setLoading(true);
-    fetch(`${API_URL}/api/orders/history`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${API_URL}/api/orders/history`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    })
       .then((r) => r.json())
       .then((d) => setOrders(d.orders || []))
       .catch(() => setOrders([]))
       .finally(() => setLoading(false));
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && token) {
+        fetch(`${API_URL}/api/orders/history`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        })
+          .then((r) => r.json())
+          .then((d) => setOrders(d.orders || []))
+          .catch(() => setOrders([]));
+      }
+    };
+
+    const handleFocus = () => {
+      if (token) {
+        fetch(`${API_URL}/api/orders/history`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        })
+          .then((r) => r.json())
+          .then((d) => setOrders(d.orders || []))
+          .catch(() => setOrders([]));
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("focus", handleFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("focus", handleFocus);
+    };
   }, [token]);
 
   const statusColor: Record<string, string> = {
