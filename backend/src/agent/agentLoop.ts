@@ -204,6 +204,34 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
       }
     }
 
+    // Verify cart persistence after any add_to_cart — never report success
+    // unless the item is actually retrievable from the cart.
+    const addToCartSuccesses = executedToolCalls.filter(
+      (tc) => tc.name === "add_to_cart" && !tc.error && tc.result?.status !== 400 && tc.result?.status !== 403 && tc.result?.status !== 404
+    );
+    if (addToCartSuccesses.length > 0) {
+      const viewCartTool = TOOL_MAP.get("view_cart");
+      if (viewCartTool) {
+        try {
+          const cartResult = await viewCartTool.execute(opts.userId, {});
+          executedToolCalls.push({
+            id: "verify-" + Date.now(),
+            name: "view_cart",
+            args: {},
+            result: cartResult,
+          });
+          updateContextFromTool(ctx, "view_cart", {}, cartResult);
+        } catch (err: any) {
+          executedToolCalls.push({
+            id: "verify-" + Date.now(),
+            name: "view_cart",
+            args: {},
+            error: err.message || "Cart verification failed",
+          });
+        }
+      }
+    }
+
     // Persist updated context
     await persistContext(opts.userId, ctx);
 
@@ -262,8 +290,9 @@ function friendlyToolSummary(name: string, args: any, result: any): string {
   const r: any = result;
   switch (name) {
     case "add_to_cart": {
-      const dish = r.dish?.name || r.dishName || "item";
-      const qty = r.quantity ?? 1;
+      if (result?.error) return `Add to cart failed: ${result.error}`;
+      const dish = result.cartItem?.dish?.name || r.dishName || "item";
+      const qty = result.cartItem?.quantity ?? r.quantity ?? 1;
       return `Added ${qty}x ${dish} to cart`;
     }
     case "view_cart":
