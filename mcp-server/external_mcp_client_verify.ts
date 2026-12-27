@@ -21,9 +21,20 @@ async function api(path: string, opts: any = {}) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token as string;
+async function getAuthToken(body: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: { diet: body.diet || "nonveg", allergens: body.allergens || [], city: body.city || "Bengaluru", budget: body.budget ?? 0 },
+  });
+  return token;
 }
 
 async function rpc(token: string, id: number, method: string, params: any = {}) {
@@ -55,7 +66,7 @@ function runInspector(token: string, method: string, toolName?: string, toolArgs
 }
 
 async function main() {
-  const token = await evalToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 });
+  const token = await getAuthToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 });
 
   // ---- Raw JSON-RPC MCP client (independent implementation) ----
   const init = await rpc(token, 1, "initialize", {

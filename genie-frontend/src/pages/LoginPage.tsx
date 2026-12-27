@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { Link, useSearchParams } from "react-router-dom";
 
 export default function LoginPage() {
-  const { login, token, setToken } = useAuth();
+  const { login } = useAuth();
   const [searchParams] = useSearchParams();
   const from = searchParams.get("from") || "/chat";
   const [email, setEmail] = useState("");
@@ -20,29 +20,6 @@ export default function LoginPage() {
       window.location.href = from;
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleEvalToken() {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/eval/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 }),
-      });
-      const data = await res.json();
-      if (data.token) {
-        setToken(data.token);
-        window.location.href = from;
-      } else {
-        setError("Failed to get eval token");
-      }
-    } catch {
-      setError("Eval token request failed");
     } finally {
       setLoading(false);
     }
@@ -89,15 +66,6 @@ export default function LoginPage() {
         <p className="mt-4 text-center text-sm text-gray-600">
           No account? <Link to="/register" className="text-brand-600 hover:underline font-medium">Sign up</Link>
         </p>
-        <div className="mt-4 pt-4 border-t border-gray-100">
-          <button
-            onClick={handleEvalToken}
-            disabled={loading}
-            className="w-full bg-gray-100 text-gray-700 py-3 rounded-xl hover:bg-gray-200 disabled:opacity-50 font-medium transition"
-          >
-            🎯 Get Demo Eval Token (veg, peanut allergy, Bengaluru)
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -22,9 +22,20 @@ async function api(path: string, opts: any = {}) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token;
+async function getAuthToken(body: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: { diet: body.diet || "nonveg", allergens: body.allergens || [], city: body.city || "Bengaluru", budget: body.budget ?? 0 },
+  });
+  return token;
 }
 
 async function mcpCall(token: string, name: string, args: any) {
@@ -68,7 +79,7 @@ function hasCompletePreview(text: string): boolean {
 
 async function main() {
   // ---- INTEGRATION 1: full web-app flow via offline agent (search -> add -> preview -> confirm -> place) ----
-  const tok1 = await evalToken({ ...profile, city: "Bengaluru" });
+  const tok1 = await getAuthToken({ ...profile, city: "Bengaluru" });
   const agent1 = await makeAgent(tok1);
 
   // Discover a safe veg dish via MCP, add through the agent's tool layer
@@ -105,7 +116,7 @@ async function main() {
   check("INT-1g cart cleared after successful place", cartAfter.itemCount === 0, `items=${cartAfter.itemCount}`);
 
   // ---- INTEGRATION 2: cart changed after preview -> agent re-previews, does not place stale order ----
-  const tok2 = await evalToken({ ...profile, city: "Bengaluru" });
+  const tok2 = await getAuthToken({ ...profile, city: "Bengaluru" });
   const agent2 = await makeAgent(tok2);
   await mcpCall(tok2, "add_to_cart", { dishId: dish.id, quantity: 1 });
   const prev2 = await agent2.run([{ role: "user", content: "checkout" }], profile, {}, () => {});
@@ -144,7 +155,7 @@ async function main() {
   check("INT-2c fresh preview places after confirm", /Order placed/i.test(afterChange2.reply), afterChange2.reply.replace(/\n/g, " "));
 
   // ---- INTEGRATION 3: rejection via agent leaves cart intact and allows retry after re-preview ----
-  const tok3 = await evalToken({ ...profile, city: "Bengaluru" });
+  const tok3 = await getAuthToken({ ...profile, city: "Bengaluru" });
   const agent3 = await makeAgent(tok3);
   await mcpCall(tok3, "add_to_cart", { dishId: dish.id, quantity: 1 });
   const prev3 = await agent3.run([{ role: "user", content: "place my order" }], profile, {}, () => {});
@@ -177,7 +188,7 @@ async function main() {
   check("INT-3d can place after decline + re-preview", /Order placed/i.test(place3.reply), place3.reply.replace(/\n/g, " "));
 
   // ---- INTEGRATION 4: cross-layer agreement (agent preview == MCP preview total) ----
-  const tok4 = await evalToken({ ...profile, city: "Bengaluru" });
+  const tok4 = await getAuthToken({ ...profile, city: "Bengaluru" });
   const agent4 = await makeAgent(tok4);
   await mcpCall(tok4, "add_to_cart", { dishId: dish.id, quantity: 2 });
   const pv4 = await mcpCall(tok4, "preview_order", {});

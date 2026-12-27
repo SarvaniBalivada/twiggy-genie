@@ -22,7 +22,6 @@ Routes:
 - `GET /api/restaurants`, `GET /api/restaurants/:id`, `GET /api/restaurants/:id/menu`
 - `GET/POST/PATCH/DELETE /api/cart/*`, `GET /api/cart/validate`
 - `POST /api/orders/preview`, `POST /api/orders/place`, `GET /api/orders/history`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel`
-- `POST /api/eval/token` — isolated eval user + profile, returns JWT
 
 Order flow:
 1. `preview_order` validates cart against diet/allergens/availability, creates a single-use `OrderConfirmation` (15-min TTL), invalidates prior unused confirmations, reports budget/₹2000 confirmation flags.

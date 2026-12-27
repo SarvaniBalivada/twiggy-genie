@@ -27,6 +27,7 @@ interface ConversationContext {
   maximumDeliveryMinutes?: number;
   stage?: "address" | "preferences" | "discovery" | "cart" | "preview" | "confirm" | "track";
   addressConfirmed?: boolean;
+  addressChecked?: boolean;
   dietAsked?: boolean;
   missingInformation?: string[];
   lastOfferedDishes?: any[];
@@ -108,7 +109,24 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
 
   // Step 2: Execute tool calls if any
   if (toolCalls.length > 0) {
-    for (const tc of toolCalls) {
+    // Skip redundant get_default_address when address is already confirmed
+    const toolCallsToExecute = toolCalls.filter((tc: any) => {
+      if (tc.function.name === "get_default_address" && ctx.addressChecked) {
+        executedToolCalls.push({
+          id: tc.id,
+          name: tc.function.name,
+          args: {},
+          result: {
+            address: ctx.selectedAddressId ? { id: ctx.selectedAddressId, address: ctx.deliveryAddress, city: ctx.city, label: "Saved", isDefault: true } : null,
+            message: ctx.addressConfirmed ? "Using your saved delivery address" : "No saved delivery address. Please add an address in your Profile first.",
+          },
+        });
+        return false;
+      }
+      return true;
+    });
+
+    for (const tc of toolCallsToExecute) {
       const toolDef = TOOL_MAP.get(tc.function.name);
       if (!toolDef) {
         executedToolCalls.push({
@@ -283,11 +301,14 @@ function updateContextFromTool(ctx: ConversationContext, toolName: string, args:
   }
 
   // Track address selection
-  if (toolName === "get_default_address" && result.address) {
-    ctx.selectedAddressId = result.address.id;
-    ctx.deliveryAddress = result.address.address;
-    ctx.city = result.address.city || ctx.city;
-    ctx.addressConfirmed = true;
+  if (toolName === "get_default_address") {
+    ctx.addressChecked = true;
+    if (result.address) {
+      ctx.selectedAddressId = result.address.id;
+      ctx.deliveryAddress = result.address.address;
+      ctx.city = result.address.city || ctx.city;
+      ctx.addressConfirmed = true;
+    }
   }
 
   // Track preview order - store confirmation ID

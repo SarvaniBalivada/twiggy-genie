@@ -85,22 +85,19 @@ async function main() {
     ETA_TRAVEL_SPEED_KMH: "10",
   });
 
-  // ---- 1. eval token: valid, invalid, rate limit (fresh process = clean limiter) ----
-  const good = await api(API_EVAL, "/api/eval/token", { method: "POST", body: { diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 } });
-  check("eval token valid returns usable JWT", good.status === 200 && typeof good.body.token === "string" && good.body.token.split(".").length === 3, `status=${good.status}`);
-  const badDiet = await api(API_EVAL, "/api/eval/token", { method: "POST", body: { diet: "keto", allergens: [], city: "Mumbai" } });
-  check("eval token rejects unsupported diet", badDiet.status === 400, `status=${badDiet.status}`);
-  const badAllergens = await api(API_EVAL, "/api/eval/token", { method: "POST", body: { diet: "veg", allergens: "peanut", city: "Mumbai" } });
-  check("eval token rejects non-array allergens", badAllergens.status === 400, `status=${badAllergens.status}`);
-  let got429 = false;
-  for (let i = 0; i < 70; i++) {
-    const r = await api(API_EVAL, "/api/eval/token", { method: "POST", body: { diet: "veg", allergens: [], city: "Mumbai" } });
-    if (r.status === 429) {
-      got429 = true;
-      break;
-    }
-  }
-  check("eval token rate limits repeated requests", got429);
+  // ---- 1. auth: register returns usable JWT ----
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const good = await api(API_EVAL, "/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  check("register valid returns usable JWT", good.status === 201 && typeof good.body.token === "string" && good.body.token.split(".").length === 3, `status=${good.status}`);
+  const regToken = good.body.token;
+  await api(API_EVAL, "/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${regToken}` },
+    body: { diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 },
+  });
 
   // ---- 2. register creates profile; login; add to cart works ----
   const email = `prof_${Date.now()}@example.com`;
@@ -112,7 +109,7 @@ async function main() {
   check("cart add works right after registration (profile exists)", add.status === 200 || add.status === 201, `status=${add.status} body=${JSON.stringify(add.body)}`);
 
   // ---- 3. JWT: invalid / expired / other secret rejected by MCP ----
-  const valid = await api(API_EVAL, "/api/eval/token", { method: "POST", body: { diet: "veg", allergens: [], city: "Mumbai", budget: 100000 } });
+  const valid = regToken;
   const otherSecret = jwt.sign({ userId: "x", email: "x@y.z", role: "customer" }, "wrong-secret-" + Date.now(), { expiresIn: "1h" });
   const expired = jwt.sign({ userId: "x", email: "x@y.z", role: "customer" }, env.JWT_SECRET, { expiresIn: "-1s" });
   const invalid = "not.a.jwt";

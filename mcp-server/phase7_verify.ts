@@ -25,9 +25,20 @@ async function api(path: string, opts: any = {}) {
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token;
+async function getAuthToken(body: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: { diet: body.diet || "nonveg", allergens: body.allergens || [], city: body.city || "Bengaluru", budget: body.budget ?? 0 },
+  });
+  return token;
 }
 
 // ---- Streaming mock LLM (tool call then final answer) ----
@@ -118,7 +129,7 @@ async function main() {
   // ---- 3. Agent LLM path: streaming mock drives tool call + tool result + final answer ----
   const mock2 = await startStreamingMock();
   process.env.VITE_LLM_BASE_URL = `http://localhost:${MOCK_PORT}/v1`;
-  const tok = await evalToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 100000 });
+  const tok = await getAuthToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 100000 });
   await fetch(`${API}/api/cart/${tok}` as any).catch(() => {});
   const mcp = new MCPClient("http://localhost:4001");
   mcp.setToken(tok);
@@ -134,7 +145,7 @@ async function main() {
   // ---- 4. Agent fallback on LLM error (500) ----
   const errMock2 = await startErrorMock();
   process.env.VITE_LLM_BASE_URL = `http://localhost:${ERR_PORT}/v1`;
-  const tok2 = await evalToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 100000 });
+  const tok2 = await getAuthToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 100000 });
   const mcp2 = new MCPClient("http://localhost:4001");
   mcp2.setToken(tok2);
   const agent2 = new GenieAgent(mcp2, "mock-key");
@@ -147,7 +158,7 @@ async function main() {
 
   // ---- 5. Complete conversation via offline fallback (all 7 steps) ----
   process.env.VITE_LLM_BASE_URL = "";
-  const tok3 = await evalToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 });
+  const tok3 = await getAuthToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 100000 });
   const mcp3 = new MCPClient("http://localhost:4001");
   mcp3.setToken(tok3);
   const agent3 = new GenieAgent(mcp3, "");

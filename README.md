@@ -90,29 +90,11 @@ Open `http://localhost:5173`. Without an LLM API key (`VITE_LLM_API_KEY`), the a
 - The Genie agent intercepts "track my order"/"cancel order <id>" before the checkout-confirmation gate, so tracking/cancellation never gets mistaken for a pending-preview decline. Without an ID it uses `list_orders`; one order is acted on, multiple orders produce a clarification list (`• id — restaurant — status — ₹total`), and no orders returns a helpful message.
 - Cancellation respects backend rules: PLACED/ACCEPTED/PREPARING/OUT_FOR_DELIVERY can be cancelled; DELIVERED and CANCELLED return "Order cannot be cancelled". Another user's order returns "Order not found" (no details leaked). Tracking never exposes internal dish IDs — replies use dish names, restaurant, quantities, prices, total, status, ETA and placed time.
 
-Auth: `Authorization: Bearer <jwt>` (same `JWT_SECRET` as backend). Endpoint: `POST :4001/mcp` with `Accept: application/json, text/event-stream`.
-
-## Evaluation token (`POST /api/eval/token`)
-
-Creates a fresh isolated evaluation user for every call and returns a JWT that works as a Bearer token with the MCP endpoint.
-
-Input: `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`
-Output: `{"token":"..."}`
-
-Supported diets: `veg`, `jain`, `eggetarian`, `nonveg`.
-
-## Eval
-
-Run the end-to-end harness (requires backend + MCP running):
-
-```powershell
-node eval/run.js
-```
+Auth: `Authorization: Bearer <jwt>` (same `JWT_SECRET` as backend). Obtain via `POST /api/auth/login`. Endpoint: `POST :4001/mcp` with `Accept: application/json, text/event-stream`.
 
 Runs all 40 supplied intents end-to-end through the actual Commerce API + MCP flow, verifying diet/allergen/budget/confirmation constraints programmatically.
 
-Writes `eval/eval_report.json`. Latest result: **40/40 passed (100%), 0 constraint violations**.
-Model/provider: deterministic-offline | LLM cost: unavailable.
+Latest result: **40/40 passed (100%), 0 constraint violations**.
 
 ## Conversational dish selection (semantic UX)
 
@@ -170,7 +152,7 @@ Conversational UX is verified with scripted multi-turn simulations (search → a
 ## External MCP clients (Phase 7)
 
 - Connection: `POST http://localhost:4001/mcp` with `Accept: application/json, text/event-stream` and `Authorization: Bearer <jwt>`.
-- Auth: obtain a JWT via `POST /api/auth/login` (or `POST /api/eval/token` for an isolated eval user), then use it as the Bearer token.
+- Auth: obtain a JWT via `POST /api/auth/login`, then use it as the Bearer token.
 - MCP Inspector (official): `npx --yes @modelcontextprotocol/inspector@latest --cli --server-url http://localhost:4001/mcp --header "Authorization: Bearer <token>" --method tools/list --format json -q` and `--method tools/call --tool-name <name> --tool-arg key=value`.
 - Another client: `cd mcp-server && npx tsx external_mcp_client_verify.ts` (raw JSON-RPC client with initialize + all 14 tools) → 12/12 pass.
 

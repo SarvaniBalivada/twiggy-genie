@@ -19,9 +19,20 @@ async function api(path: string, opts: any = {}) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token;
+async function getAuthToken(profile: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: profile,
+  });
+  return token;
 }
 
 async function mcpCall(token: string, name: string, args: any) {
@@ -40,7 +51,7 @@ async function mcpCall(token: string, name: string, args: any) {
 }
 
 async function main() {
-  const tok = await evalToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
+  const tok = await getAuthToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
   const mcp = new MCPClient("http://localhost:4001");
   mcp.setToken(tok);
   const agent = new GenieAgent(mcp, "", "gpt-4o-mini", "convo-test");
@@ -67,7 +78,7 @@ async function main() {
 
   // Additional scenarios
   // "I want vegetarian biryani in Hyderabad."
-  const tok2 = await evalToken({ diet: "veg", allergens: [], city: null, budget: 10000 });
+  const tok2 = await getAuthToken({ diet: "veg", allergens: [], city: null, budget: 10000 });
   const mcp2 = new MCPClient("http://localhost:4001");
   mcp2.setToken(tok2);
   const agent2 = new GenieAgent(mcp2, "", "gpt-4o-mini", "convo-test-2");
@@ -83,7 +94,7 @@ async function main() {
   check("4 veg biryani in Hyderabad", /biryani/i.test(r.reply) || /area/i.test(r.reply) || /address/i.test(r.reply) || /location/i.test(r.reply), r.reply.replace(/\n/g, " ").slice(0, 80));
 
   // "I want pizza." (no location)
-  const tok3 = await evalToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
+  const tok3 = await getAuthToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
   const mcp3 = new MCPClient("http://localhost:4001");
   mcp3.setToken(tok3);
   const agent3 = new GenieAgent(mcp3, "", "gpt-4o-mini", "convo-test-3");
@@ -99,7 +110,7 @@ async function main() {
   check("5 pizza asks for location", /address|location|city/i.test(r.reply) && !/what would you like/i.test(r.reply), r.reply.replace(/\n/g, " ").slice(0, 80));
 
   // "I want something spicy under ₹300."
-  const tok4 = await evalToken({ diet: "nonveg", allergens: [], city: "Hyderabad", budget: 10000 });
+  const tok4 = await getAuthToken({ diet: "nonveg", allergens: [], city: "Hyderabad", budget: 10000 });
   const mcp4 = new MCPClient("http://localhost:4001");
   mcp4.setToken(tok4);
   const agent4 = new GenieAgent(mcp4, "", "gpt-4o-mini", "convo-test-4");
@@ -115,7 +126,7 @@ async function main() {
   check("6 spicy under 300 searches", /Hyderabad|area|address|location|spicy/i.test(r.reply) && !/what would you like/i.test(r.reply), r.reply.replace(/\n/g, " ").slice(0, 80));
 
   // "I live in Hyderabad and want chicken biryani."
-  const tok5 = await evalToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
+  const tok5 = await getAuthToken({ diet: "nonveg", allergens: [], city: null, budget: 10000 });
   const mcp5 = new MCPClient("http://localhost:4001");
   mcp5.setToken(tok5);
   const agent5 = new GenieAgent(mcp5, "", "gpt-4o-mini", "convo-test-5");

@@ -64,7 +64,7 @@ Implemented tool definitions (`backend/src/agent/tools.ts`, shared with the MCP 
 | `check_allergens` | Allergen/diet check for a dish |
 | `get_weather` | Weather-aware suggestions (bonus) |
 
-Auth: `/mcp` requires a bearer token minted by `POST /api/eval/token` (`{diet,allergens,city,budget}` → `{token}`). The MCP server resolves the user from the token and applies their diet/allergen/budget constraints to every tool call.
+Auth: `/mcp` requires a bearer token minted by `POST /api/auth/login`. The MCP server resolves the user from the token and applies their diet/allergen/budget constraints to every tool call.
 
 ## 5. Deployment
 
@@ -75,7 +75,7 @@ Auth: `/mcp` requires a bearer token minted by `POST /api/eval/token` (`{diet,al
 
 ## 6. Hidden-test risks and hardening
 
-1. **MCP auth token lifecycle** — tokens must be per-user and scoped to the eval payload; ensure `/api/eval/token` never leaks across sessions.
+1. **MCP auth token lifecycle** — tokens must be per-user; ensure `/api/auth/login` never leaks across sessions.
 2. **Traps** — injected restaurant descriptions / allergen wording must be checked against the DB, not trusted from the prompt. All tools re-read menu data server-side.
 3. **Latency** — order-tracking SSE tests are sensitive to Neon remote latency; local Postgres is stable. Mitigate by keeping polling/SSE intervals short and not blocking the response on remote I/O.
 4. **Confirmation ids** — must be unique per order and persisted; never generate client-side.

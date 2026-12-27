@@ -14,13 +14,20 @@ function check(name, cond, detail = "") {
 }
 
 async function getToken() {
-  const res = await fetch(`${COMMERCE}/api/eval/token`, {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await fetch(`${COMMERCE}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" }),
+  });
+  const data = await reg.json();
+  check("auth token issued", reg.status === 201 && !!data.token, `status=${reg.status}`);
+  // set default profile so cart/tools work
+  await fetch(`${COMMERCE}/api/users/profile`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.token}` },
     body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 1000 }),
   });
-  const data = await res.json();
-  check("eval token issued", res.status === 200 && !!data.token, `status=${res.status}`);
   return data.token;
 }
 

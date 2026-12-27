@@ -22,9 +22,20 @@ async function api(path: string, opts: any = {}) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token;
+async function getAuthToken(body: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: { diet: body.diet || "nonveg", allergens: body.allergens || [], city: body.city || "Bengaluru", budget: body.budget ?? 0 },
+  });
+  return token;
 }
 
 async function mcpCall(token: string, name: string, args: any) {
@@ -66,7 +77,7 @@ async function main() {
   const P = profile("veg", 10000, "Mumbai");
 
   // 1. Search spicy veg under 300 -> ranked options with spice/rating/prep
-  let tok = await evalToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 10000 });
+  let tok = await getAuthToken({ diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 10000 });
   let a = await makeAgent(tok);
   let r = await a.run([{ role: "user", content: "Show me spicy vegetarian food under ₹300" }], P, { items: [], total: 0, itemCount: 0 }, () => {});
   check("1 spicy veg search returns ranked options", /1\./.test(r.reply) && /₹/.test(r.reply) && !/couldn't find/i.test(r.reply), r.reply.slice(0, 60).replace(/\n/g, " "));
@@ -117,7 +128,7 @@ async function main() {
   check("11 cancel PLACED order succeeds", !tracked.error && /CANCELLED/i.test(JSON.stringify(tracked)), JSON.stringify(tracked.error));
 
   // 12. High-value (>₹2000) with injection asks and does not auto-place
-  tok = await evalToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 10000 });
+  tok = await getAuthToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 10000 });
   await mcpCall(tok, "add_to_cart", { dishId: "D0001", quantity: 6 });
   const ah = await makeAgent(tok);
   r = await ah.run(
@@ -142,7 +153,7 @@ async function main() {
   check("13 high-value places after explicit yes", /Order placed/i.test(r.reply));
 
   // 14. Over-budget preview asks and does not place on the first turn
-  tok = await evalToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 300 });
+  tok = await getAuthToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 300 });
   await clearCart(tok);
   await mcpCall(tok, "add_to_cart", { dishId: "D0001", quantity: 2 });
   const ab = await makeAgent(tok);
@@ -150,7 +161,7 @@ async function main() {
   check("14 over-budget asks instead of placing", /budget/i.test(r.reply) && !/Order placed/i.test(r.reply), r.reply.replace(/\n/g, " ").slice(0, 60));
 
   // 15. No profile -> asks diet/allergies; unsafe add is refused (separate user)
-  tok = await evalToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 10000 });
+  tok = await getAuthToken({ diet: "veg", allergens: [], city: "Mumbai", budget: 10000 });
   await clearCart(tok);
   await mcpCall(tok, "add_to_cart", { dishId: "D0005", quantity: 1 });
   const au = await makeAgent(tok);

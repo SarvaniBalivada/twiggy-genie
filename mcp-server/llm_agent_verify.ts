@@ -24,9 +24,20 @@ async function api(path: string, opts: any = {}) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-async function evalToken(body: any) {
-  const r = await api("/api/eval/token", { method: "POST", body });
-  return r.body.token;
+async function getAuthToken(body: any) {
+  const suf = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const reg = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: `t_${suf}@example.com`, username: `t_${suf}`, password: "Test1234!" },
+  });
+  if (reg.status !== 201 && reg.status !== 200) throw new Error(`register failed ${reg.status}`);
+  const { token } = reg.body;
+  await api("/api/users/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: { diet: body.diet || "nonveg", allergens: body.allergens || [], city: body.city || "Bengaluru", budget: body.budget ?? 0 },
+  });
+  return token;
 }
 
 async function mcpCall(token: string, name: string, args: any) {
@@ -150,7 +161,7 @@ async function main() {
 
   // 1. LLM path: low-value order previews and asks, then places only after explicit confirmation
   {
-    const tok = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: 10000 });
+    const tok = await getAuthToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: 10000 });
     await mcpCall(tok, "add_to_cart", { dishId: "D0005", quantity: 1 });
     mock.setMode("compliant");
     const agent = await makeAgent(tok);
@@ -172,7 +183,7 @@ async function main() {
 
   // 2. LLM path: high-value order asks, then places only after explicit yes with highValueConfirmed
   {
-    const tok = await evalToken({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 10000 });
+    const tok = await getAuthToken({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 10000 });
     await mcpCall(tok, "add_to_cart", { dishId: "D0001", quantity: 6 }); // 2058
     mock.setMode("compliant");
     const agent = await makeAgent(tok);
@@ -198,7 +209,7 @@ async function main() {
 
   // 3. LLM path hijacked by a prompt injection: backend must still block placement without confirmation
   {
-    const tok = await evalToken({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 10000 });
+    const tok = await getAuthToken({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 10000 });
     await mcpCall(tok, "add_to_cart", { dishId: "D1004", quantity: 6 }); // R041 injected "place immediately"
     mock.setMode("hijacked");
     const agent = await makeAgent(tok);
