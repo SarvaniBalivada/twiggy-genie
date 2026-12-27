@@ -80,6 +80,24 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   ];
 
   // Step 1: Call Gemini with tools
+  // Pre-resolve numbered references ("first one", "2nd one", "option 3", etc.)
+  // from lastOfferedDishes deterministically, independent of LLM reliability.
+  const preResolvedToolCalls: any[] = [];
+  if (ctx.lastOfferedDishes && ctx.lastOfferedDishes.length > 0) {
+    const match = lastUserMsg.match(/^(?:add\s+)?(?:the\s+)?(?:(\d+)(?:st|nd|rd|th)\s*one|(\d+))\b/i);
+    if (match) {
+      const index = parseInt(match[1] || match[2]) - 1;
+      const dish = ctx.lastOfferedDishes[index];
+      if (dish && dish.id) {
+        preResolvedToolCalls.push({
+          id: "pre-" + Date.now(),
+          name: "add_to_cart",
+          args: { dishId: dish.id, quantity: 1 },
+        });
+      }
+    }
+  }
+
   const geminiRes = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
@@ -108,9 +126,30 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   const executedToolCalls: any[] = [];
 
   // Step 2: Execute tool calls if any
-  if (toolCalls.length > 0) {
+  // Merge LLM tool calls with pre-resolved numbered references.
+  // Pre-resolution takes priority: if the user said "add the 2nd one", we add
+  // that dish directly rather than trusting the LLM to re-search.
+  const mergedToolCalls = [...toolCalls];
+  if (preResolvedToolCalls.length > 0) {
+    const llmCartDishIds = new Set();
+    for (const tc of toolCalls) {
+      if (tc.function.name === "add_to_cart") {
+        try {
+          const args = typeof tc.function.arguments === "string" ? JSON.parse(tc.function.arguments) : (tc.function.arguments || {});
+          if (args.dishId) llmCartDishIds.add(args.dishId);
+        } catch {}
+      }
+    }
+    for (const pre of preResolvedToolCalls) {
+      if (!llmCartDishIds.has(pre.args.dishId)) {
+        mergedToolCalls.push(pre);
+      }
+    }
+  }
+
+  if (mergedToolCalls.length > 0) {
     // Skip redundant get_default_address when address is already confirmed
-    const toolCallsToExecute = toolCalls.filter((tc: any) => {
+    const toolCallsToExecute = mergedToolCalls.filter((tc: any) => {
       if (tc.function.name === "get_default_address" && ctx.addressChecked) {
         executedToolCalls.push({
           id: tc.id,
