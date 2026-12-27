@@ -80,6 +80,25 @@ export default function ChatPage() {
 
   useEffect(() => {
     refreshCart();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && token) {
+        refreshCart();
+      }
+    };
+
+    const handleFocus = () => {
+      if (token) {
+        refreshCart();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("focus", handleFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("focus", handleFocus);
+    };
   }, [token]);
 
   async function refreshCart() {
@@ -93,6 +112,27 @@ export default function ChatPage() {
        console.log("refreshCart", res.status, data);
        setCart(data);
      } catch (e) { console.error("refreshCart error", e); }
+  }
+
+  async function updateQuantity(dishId: string, quantity: number) {
+    if (!token) return;
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+    try {
+      const res = await fetch(`${apiUrl}/api/cart/${dishId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ quantity }),
+      });
+      const data = await res.json();
+      if (data.error) {
+        console.error("updateQuantity error", data.error);
+        return;
+      }
+      await refreshCart();
+    } catch (e) { console.error("updateQuantity error", e); }
   }
 
   async function handleSend() {
@@ -141,26 +181,51 @@ export default function ChatPage() {
     if (!preview?.confirmationId || !token || loading) return;
     mcp.setToken(token);
     setLoading(true);
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+    const saveUserMsg = () =>
+      fetch(`${apiUrl}/api/chat/message`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role: "user", content: "Place my order" }),
+      }).catch(() => {});
+    const saveAssistantMsg = (content: string) =>
+      fetch(`${apiUrl}/api/chat/message`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role: "assistant", content }),
+      }).catch(() => {});
     try {
+      saveUserMsg();
       const res = await mcp.callTool("place_order", {
         confirmationId: preview.confirmationId,
         highValueConfirmed: !!preview.requiresHighValueConfirm,
       });
-      const order = res.content?.[0]?.text ? JSON.parse(res.content[0].text) : {};
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: `Order placed! Order ID: ${order.order?.id || "N/A"}` },
-      ]);
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
-      fetch(`${apiUrl}/api/chat/message`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ role: "assistant", content: `Order placed! Order ID: ${order.order?.id || "N/A"}` }),
-      }).catch(() => {});
+      const isError = res.isError === true;
+      const text = res.content?.[0]?.text || "";
+      let parsed: any = {};
+      if (text) {
+        try { parsed = JSON.parse(text); } catch { parsed = {}; }
+      }
+      const order = parsed.order;
+      const errorMsg = parsed.error || (isError ? text : null);
+      if (errorMsg) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `Failed to place order: ${errorMsg}` },
+        ]);
+        saveAssistantMsg(`Failed to place order: ${errorMsg}`);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `Order placed! Order ID: ${order?.id || "N/A"}` },
+        ]);
+        saveAssistantMsg(`Order placed! Order ID: ${order?.id || "N/A"}`);
+      }
       setPreview(null);
       await refreshCart();
     } catch (err: any) {
       setMessages((prev) => [...prev, { role: "assistant", content: `Failed to place order: ${err.message}` }]);
+      saveAssistantMsg(`Failed to place order: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -357,7 +422,7 @@ export default function ChatPage() {
                 <h2 className="font-bold text-lg">🛒 Your Cart</h2>
               </div>
               <div className="flex-1 overflow-y-auto px-2 pb-4">
-                <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} />
+                <CartPanel cart={cart} onPlaceOrder={handlePlaceOrder} onQuantityChange={updateQuantity} />
               </div>
             </div>
           </div>

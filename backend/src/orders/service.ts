@@ -301,6 +301,7 @@ await tx.orderItem.create({
       return { order: orderWithItems, eta, confirmationUsed: confirmationId };
     });
   } catch (e: any) {
+    console.error("placeOrder failed", { userId, confirmationId, error: e.message, stack: e.stack });
     if (e instanceof OrderError) return { error: e.message, status: e.status };
     throw e;
   }

@@ -38,6 +38,10 @@ interface ConversationContext {
 export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string; toolCalls: any[] }> {
   const lastUserMsg = opts.messages.filter((m: any) => m.role === "user").pop()?.content || "";
   if (lastUserMsg) await saveMessage(opts.userId, "user", lastUserMsg);
+  // Force tool usage when the user is asking about food/restaurants/city so the LLM
+  // cannot answer from its own knowledge — it must call search_restaurants (DB-backed).
+  const foodKeywords = /(biryani|dish|restaurant|food|order|cart|menu|city|hyderabad|delhi|mumbai|bangalore|chennai|pune|kolkata|eat|hungry|craving)/i;
+  const forceTools = foodKeywords.test(lastUserMsg);
   const env = loadEnv();
   const apiKey = env.GEMINI_API_KEY || env.LLM_API_KEY;
   if (!apiKey) {
@@ -108,7 +112,7 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
       model,
       messages: messagesForLLM,
       tools: TOOL_SCHEMAS,
-      tool_choice: "auto",
+      tool_choice: forceTools ? "required" : "auto",
       stream: false,
     }),
   });
