@@ -7,7 +7,7 @@ export function buildSystemPrompt(ctx: any, profile: any, language?: string, wea
   const pendingConf = ctx.pendingConfirmation || "none";
   const usualDishes = ctx.usualDishes?.length > 0 ? ctx.usualDishes.map((d: any) => d.name + " from " + d.restaurant).join(", ") : "none";
   const lastOfferedDishes = ctx.lastOfferedDishes?.length > 0
-    ? ctx.lastOfferedDishes.map((d: any, i: number) => (i + 1) + ". " + d.name + " — " + d.restaurantName + " (₹" + d.price + ")").join("\n")
+    ? ctx.lastOfferedDishes.map((d: any, i: number) => (i + 1) + ". " + d.name + " — " + d.restaurantName + " (₹" + d.price + ") [ID: " + d.id + "]").join("\n")
     : "none";
 
   const profileJson = JSON.stringify(profile ?? {});
