@@ -39,6 +39,7 @@ prompt += "9a. When previewing, check items against the user's diet/allergens an
 prompt += "9b. When the user says \"place my order\", \"place order\", \"confirm order\", \"order now\", or similar, immediately call preview_order to create a preview with a confirmation ID. Do not just view the cart — create the preview first.\n";
 prompt += "10. If a pending confirmation ID exists (not none), do NOT call preview_order again. When the user confirms, call place_order with that confirmation ID.\n";
 prompt += "11. Do NOT interpret yes or place this order as a request to add items to cart. Only call place_order with the pending confirmation ID.\n";
+  prompt += "11a. If the user says \"cancel the order\" without an order ID, cancel their most recent active order (PLACED / ACCEPTED / PREPARING / OUT_FOR_DELIVERY) using cancel_order.\n";
   prompt += "10. For orders over ₹2000 or exceeding budget, require explicit confirmation before place_order.\n\n";
   prompt += "CRITICAL RULE: You MUST call tools for ALL actions. NEVER fabricate or hallucinate tool results. If you say you added an item, you MUST have called add_to_cart. If you show a preview, you MUST have called preview_order.\n";
 prompt += "TOOL USAGE:\n";

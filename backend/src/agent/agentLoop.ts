@@ -84,19 +84,39 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   ];
 
   // Step 1: Call Gemini with tools
-  // Pre-resolve numbered references ("first one", "2nd one", "option 3", etc.)
+  // Pre-resolve numbered references ("5,6", "first one", "2nd one", "option 3", etc.)
   // from lastOfferedDishes deterministically, independent of LLM reliability.
   const preResolvedToolCalls: any[] = [];
   if (ctx.lastOfferedDishes && ctx.lastOfferedDishes.length > 0) {
-    const match = lastUserMsg.match(/^(?:add\s+)?(?:the\s+)?(?:(\d+)(?:st|nd|rd|th)\s*one|(\d+))\b/i);
-    if (match) {
-      const index = parseInt(match[1] || match[2]) - 1;
-      const dish = ctx.lastOfferedDishes[index];
+    const ordinalMap: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+    const numbers: number[] = [];
+    // Ordinals: "the first one", "2nd one".
+    for (const m of lastUserMsg.matchAll(/(?:the\s+)?(\d+)(?:st|nd|rd|th)\s*one\b/gi)) {
+      const n = parseInt(m[1], 10);
+      if (n >= 1 && n <= ctx.lastOfferedDishes.length && !numbers.includes(n)) numbers.push(n);
+    }
+    // Ordinal words: "first", "second", ...
+    for (const word of Object.keys(ordinalMap)) {
+      const re = new RegExp(`\\b${word}\\b`, "i");
+      if (re.test(lastUserMsg)) {
+        const n = ordinalMap[word];
+        if (n >= 1 && n <= ctx.lastOfferedDishes.length && !numbers.includes(n)) numbers.push(n);
+      }
+    }
+    // Standalone integers, including comma-separated like "5,6".
+    for (const m of lastUserMsg.matchAll(/\b(\d{1,2})\b/g)) {
+      const n = parseInt(m[1], 10);
+      if (n >= 1 && n <= ctx.lastOfferedDishes.length && !numbers.includes(n)) numbers.push(n);
+    }
+    for (const n of numbers) {
+      const dish = ctx.lastOfferedDishes[n - 1];
       if (dish && dish.id) {
         preResolvedToolCalls.push({
-          id: "pre-" + Date.now(),
-          name: "add_to_cart",
-          args: { dishId: dish.id, quantity: 1 },
+          id: "pre-" + Date.now() + "-" + n,
+          function: {
+            name: "add_to_cart",
+            arguments: JSON.stringify({ dishId: dish.id, quantity: 1 }),
+          },
         });
       }
     }
@@ -133,7 +153,7 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
   // Merge LLM tool calls with pre-resolved numbered references.
   // Pre-resolution takes priority: if the user said "add the 2nd one", we add
   // that dish directly rather than trusting the LLM to re-search.
-  const mergedToolCalls = [...toolCalls];
+  let mergedToolCalls = [...toolCalls];
   if (preResolvedToolCalls.length > 0) {
     const llmCartDishIds = new Set();
     for (const tc of toolCalls) {
@@ -145,9 +165,31 @@ export async function runAgentLoop(opts: AgentOptions): Promise<{ reply: string;
       }
     }
     for (const pre of preResolvedToolCalls) {
-      if (!llmCartDishIds.has(pre.args.dishId)) {
+      let preDishId: string | null = null;
+      try {
+        const pargs = typeof pre.function.arguments === "string" ? JSON.parse(pre.function.arguments) : (pre.function.arguments || {});
+        preDishId = pargs.dishId || null;
+      } catch {}
+      if (preDishId && !llmCartDishIds.has(preDishId)) {
         mergedToolCalls.push(pre);
       }
+    }
+  }
+
+  // "Cancel the order" with no ID: cancel the most recent active order deterministically,
+  // so a plain "cancel the order" doesn't stall on asking for / picking an order ID.
+  const cancelIntent = /\b(cancel(?:l)?(?:ed)? (it|the order|this order|my order)|undo (it|the order)|cancel order\b)/i;
+  const mentionsOrderId = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+  const hasCancelOrderCall = toolCalls.some((tc: any) => tc.function.name === "cancel_order");
+  if (cancelIntent.test(lastUserMsg) && !mentionsOrderId.test(lastUserMsg) && !hasCancelOrderCall) {
+    const activeOrder = await db.order.findFirst({
+      where: { userId: opts.userId, status: { in: ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"] } },
+      orderBy: { placedAt: "desc" },
+    });
+    if (activeOrder) {
+      mergedToolCalls = [
+        { id: "pre-cancel", function: { name: "cancel_order", arguments: JSON.stringify({ orderId: activeOrder.id }) } },
+      ];
     }
   }
 
